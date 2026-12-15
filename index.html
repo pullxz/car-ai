@@ -3,44 +3,55 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Car AI - Phase 1 Demo</title>
+<title>Car AI - Phase 2 Remote</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, Roboto, sans-serif; background: #0f172a; color: #e2e8f0;
          height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-  header { background: #1e293b; padding: 12px 16px; text-align: center; border-bottom: 1px solid #334155; }
-  header h1 { font-size: 18px; color: #38bdf8; }
-  header p { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-  .status-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-                  padding: 10px 16px; background: #1e293b; border-bottom: 1px solid #334155; }
-  .stat { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 6px; text-align: center; }
-  .stat .label { color: #94a3b8; font-size: 10px; }
-  .stat .value { font-weight: bold; font-size: 13px; margin-top: 2px; }
+  header { background: #1e293b; padding: 8px 12px; text-align: center; border-bottom: 1px solid #334155; }
+  header h1 { font-size: 16px; color: #38bdf8; }
+  header p { font-size: 10px; color: #94a3b8; }
+  .net-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px;
+             padding: 6px 12px; background: #111827; border-bottom: 1px solid #334155; font-size: 12px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+  .dot.connecting { background: #f59e0b; }
+  .dot.online { background: #22c55e; }
+  .dot.offline { background: #ef4444; }
+  #roleBtn { background: #334155; color: #e2e8f0; border: none; padding: 5px 10px; border-radius: 12px;
+             font-size: 12px; width: auto; height: auto; cursor: pointer; }
+  #roleBtn.car-mode { background: #f59e0b; color: #0f172a; font-weight: bold; }
+  .status-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+                  padding: 8px 12px; background: #1e293b; border-bottom: 1px solid #334155; }
+  .stat { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 4px; text-align: center; }
+  .stat .label { color: #94a3b8; font-size: 9px; }
+  .stat .value { font-weight: bold; font-size: 12px; margin-top: 1px; }
   .on { color: #22c55e; } .off { color: #ef4444; }
   .locked { color: #f59e0b; } .unlocked { color: #22c55e; }
-  #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 80%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+  #chat { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 82%; padding: 8px 12px; border-radius: 14px; font-size: 13px; line-height: 1.35; word-wrap: break-word; }
   .user { align-self: flex-end; background: #2563eb; color: white; border-bottom-right-radius: 4px; }
   .ai { align-self: flex-start; background: #334155; color: #e2e8f0; border-bottom-left-radius: 4px; }
-  .input-bar { display: flex; gap: 8px; padding: 12px; background: #1e293b; border-top: 1px solid #334155; }
-  #textInput { flex: 1; padding: 10px 14px; border-radius: 24px; border: 1px solid #475569;
-               background: #0f172a; color: #e2e8f0; font-size: 14px; outline: none; }
-  #textInput:focus { border-color: #38bdf8; }
-  button { border: none; border-radius: 50%; width: 46px; height: 46px; font-size: 18px; cursor: pointer;
+  .input-bar { display: flex; gap: 6px; padding: 10px; background: #1e293b; border-top: 1px solid #334155; }
+  #textInput { flex: 1; padding: 9px 12px; border-radius: 20px; border: 1px solid #475569;
+               background: #0f172a; color: #e2e8f0; font-size: 13px; outline: none; }
+  button { border: none; border-radius: 50%; width: 42px; height: 42px; font-size: 16px; cursor: pointer;
            display: flex; align-items: center; justify-content: center; }
-  button:active { transform: scale(0.92); }
   #sendBtn { background: #2563eb; color: white; }
   #micBtn { background: #16a34a; color: white; }
-  #micBtn.recording { background: #dc2626; animation: pulse 1s infinite; }
-  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.7); } 50% { box-shadow: 0 0 0 10px rgba(220,38,38,0); } }
+  #micBtn.recording { background: #dc2626; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>🚗 Car AI - Phase 1 Demo</h1>
-  <p>Virtual car only · No real car touched</p>
+  <h1>🚗 Car AI - Phase 2 (Remote Link)</h1>
+  <p>Controller Phone ➔ Internet ➔ Virtual Car</p>
 </header>
+
+<div class="net-bar">
+  <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
+  <button id="roleBtn" onclick="toggleRole()">Mode: Controller</button>
+</div>
 
 <div class="status-panel">
   <div class="stat"><div class="label">ENGINE</div><div class="value" id="v-engine">OFF</div></div>
@@ -55,17 +66,32 @@
 
 <div class="input-bar">
   <input id="textInput" type="text" placeholder="Type: Start my car..." autocomplete="off">
-  <button id="sendBtn" title="Send">➤</button>
-  <button id="micBtn" title="Voice">🎤</button>
+  <button id="sendBtn">➤</button>
+  <button id="micBtn">🎤</button>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
-const car = { engine: "OFF", doors: "LOCKED", ac: "OFF", fuel: 65, battery: 12.6, fault: "NONE" };
+const ROOM = "pullxz_car_demo1";
+const CMD_TOPIC = "carai/" + ROOM + "/cmd";
+const STATE_TOPIC = "carai/" + ROOM + "/state";
+
+let mode = "controller"; // controller or car
+let car = { engine: "OFF", doors: "LOCKED", ac: "OFF", fuel: 65, battery: 12.6, fault: "NONE" };
+let client = null;
 
 const chatEl = document.getElementById("chat");
 const textInput = document.getElementById("textInput");
 const sendBtn = document.getElementById("sendBtn");
 const micBtn = document.getElementById("micBtn");
+const netDot = document.getElementById("netDot");
+const netText = document.getElementById("netText");
+const roleBtn = document.getElementById("roleBtn");
+
+function setNet(state, text) {
+  netDot.className = "dot " + state;
+  netText.textContent = text;
+}
 
 function updateUI() {
   setVal("v-engine", car.engine, car.engine === "ON" ? "on" : "off");
@@ -96,69 +122,146 @@ function speak(text) {
 }
 function aiReply(text) { addMsg(text, "ai"); speak(text); }
 
-function handleCommand(raw) {
+// CAR UNIT LOGIC (runs on the "car" side)
+function processCarCommand(raw) {
   const cmd = raw.toLowerCase().trim();
-  addMsg(raw, "user");
 
   if ((cmd.includes("start") && (cmd.includes("car") || cmd.includes("engine"))) || cmd === "start") {
-    if (car.doors === "LOCKED") aiReply("Doors are locked. Please unlock first, then I can start the car.");
-    else if (car.engine === "ON") aiReply("Engine is already ON.");
-    else { car.engine = "ON"; car.battery = 14.1; aiReply("Engine started. Battery is now charging."); }
-    updateUI(); return;
+    if (car.doors === "LOCKED") return "Doors are locked. Please unlock first, then I can start the car.";
+    if (car.engine === "ON") return "Engine is already ON.";
+    car.engine = "ON"; car.battery = 14.1;
+    updateUI();
+    return "Engine started. Battery is now charging.";
   }
 
   if ((cmd.includes("stop") && (cmd.includes("car") || cmd.includes("engine"))) || cmd === "stop") {
-    if (car.engine === "OFF") aiReply("Engine is already OFF.");
-    else { car.engine = "OFF"; car.ac = "OFF"; car.battery = 12.6; aiReply("Engine stopped and AC is off."); }
-    updateUI(); return;
+    if (car.engine === "OFF") return "Engine is already OFF.";
+    car.engine = "OFF"; car.ac = "OFF"; car.battery = 12.6;
+    updateUI();
+    return "Engine stopped and AC is off.";
   }
 
   if (cmd.includes("lock") && !cmd.includes("unlock")) {
-    if (car.engine === "ON") aiReply("Please stop the engine before locking the doors.");
-    else { car.doors = "LOCKED"; aiReply("Doors locked."); }
-    updateUI(); return;
+    if (car.engine === "ON") return "Please stop the engine before locking the doors.";
+    car.doors = "LOCKED";
+    updateUI();
+    return "Doors locked.";
   }
 
   if (cmd.includes("unlock")) {
-    car.doors = "UNLOCKED"; aiReply("Doors unlocked."); updateUI(); return;
+    car.doors = "UNLOCKED";
+    updateUI();
+    return "Doors unlocked.";
   }
 
   if (cmd.includes("ac") || cmd.includes("air") || cmd.includes("cooling")) {
     if (cmd.includes("off") || cmd.includes("stop")) {
-      if (car.ac === "OFF") aiReply("AC is already off.");
-      else { car.ac = "OFF"; aiReply("AC turned off."); }
+      if (car.ac === "OFF") return "AC is already off.";
+      car.ac = "OFF"; updateUI(); return "AC turned off.";
     } else {
-      if (car.engine === "OFF") aiReply("Please start the engine before turning on the AC.");
-      else if (car.ac === "ON") aiReply("AC is already on.");
-      else { car.ac = "ON"; aiReply("AC turned on."); }
+      if (car.engine === "OFF") return "Please start the engine before turning on the AC.";
+      if (car.ac === "ON") return "AC is already on.";
+      car.ac = "ON"; updateUI(); return "AC turned on.";
     }
-    updateUI(); return;
   }
 
   if (cmd.includes("status") || cmd.includes("everything") || cmd.includes("all")) {
-    aiReply(`Current status: Engine ${car.engine}, doors ${car.doors}, AC ${car.ac}, fuel ${car.fuel} percent, battery ${car.battery.toFixed(1)} volts, fault ${car.fault}.`);
-    updateUI(); return;
+    updateUI();
+    return `Current status: Engine ${car.engine}, doors ${car.doors}, AC ${car.ac}, fuel ${car.fuel} percent, battery ${car.battery.toFixed(1)} volts, fault ${car.fault}.`;
   }
   if (cmd.includes("fuel") || cmd.includes("petrol") || cmd.includes("gas")) {
-    aiReply(`Fuel is at ${car.fuel} percent.`); return;
+    return `Fuel is at ${car.fuel} percent.`;
   }
   if (cmd.includes("battery")) {
-    aiReply(`Battery is ${car.battery.toFixed(1)} volts.`); return;
+    return `Battery is ${car.battery.toFixed(1)} volts.`;
   }
   if (cmd.includes("fault") || cmd.includes("error") || cmd.includes("problem")) {
-    aiReply(car.fault === "NONE" ? "No faults detected. Car is healthy." : `Fault: ${car.fault}`); return;
+    return car.fault === "NONE" ? "No faults detected. Car is healthy." : `Fault: ${car.fault}`;
   }
   if (cmd.includes("help") || cmd.includes("what can")) {
-    aiReply("You can say: start car, stop car, lock doors, unlock doors, turn on AC, turn off AC, status, fuel, battery, fault."); return;
+    return "You can say: start car, stop car, lock doors, unlock doors, turn on AC, turn off AC, status, fuel, battery, fault.";
   }
-  aiReply("Sorry, I did not understand that. Try: start car, stop car, lock doors, unlock doors, AC on, AC off, status.");
+  return "Sorry, I did not understand that. Try: start car, stop car, lock doors, unlock doors, AC on, AC off, status.";
+}
+
+function publishState(replyText) {
+  if (!client || !client.connected) return;
+  client.publish(STATE_TOPIC, JSON.stringify({ car: car, reply: replyText || null }));
+}
+
+function toggleRole() {
+  mode = (mode === "controller") ? "car" : "controller";
+  if (mode === "car") {
+    roleBtn.textContent = "Mode: CAR UNIT 🚙";
+    roleBtn.classList.add("car-mode");
+    addMsg("Switched to CAR UNIT mode. This device now acts as the car.", "ai");
+    publishState(null);
+  } else {
+    roleBtn.textContent = "Mode: Controller";
+    roleBtn.classList.remove("car-mode");
+    addMsg("Switched to CONTROLLER mode. You can send commands now.", "ai");
+  }
+}
+
+function connectMQTT() {
+  setNet("connecting", "Connecting...");
+  client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", {
+    clientId: "carai_" + Math.random().toString(16).slice(2, 10),
+    keepalive: 30,
+    reconnectPeriod: 3000,
+    connectTimeout: 10000
+  });
+
+  client.on("connect", () => {
+    setNet("online", "Connected 🌐");
+    client.subscribe([CMD_TOPIC, STATE_TOPIC]);
+    if (mode === "car") publishState(null);
+  });
+
+  client.on("reconnect", () => setNet("connecting", "Reconnecting..."));
+  client.on("offline", () => setNet("offline", "Offline"));
+  client.on("error", (err) => setNet("offline", "Error: " + err.message));
+
+  client.on("message", (topic, payload) => {
+    let data;
+    try { data = JSON.parse(payload.toString()); } catch(e) { return; }
+
+    if (topic === CMD_TOPIC && mode === "car") {
+      const reply = processCarCommand(data.cmd);
+      publishState(reply);
+    }
+
+    if (topic === STATE_TOPIC && mode === "controller") {
+      if (data.car) { car = data.car; updateUI(); }
+      if (data.reply) { addMsg(data.reply, "ai"); speak(data.reply); }
+    }
+  });
+}
+
+function sendCommand(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  addMsg(text, "user");
+
+  if (mode === "car") {
+    const reply = processCarCommand(text);
+    publishState(reply);
+    addMsg("(Car Unit): " + reply, "ai");
+    return;
+  }
+
+  if (!client || !client.connected) {
+    aiReply("Not connected yet. Wait for Connected 🌐 and try again.");
+    return;
+  }
+  client.publish(CMD_TOPIC, JSON.stringify({ cmd: text }));
 }
 
 function sendText() {
   const text = textInput.value.trim();
   if (!text) return;
   textInput.value = "";
-  handleCommand(text);
+  sendCommand(text);
 }
 sendBtn.addEventListener("click", sendText);
 textInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
@@ -172,21 +275,20 @@ if (SpeechRecognition) {
   recognition.continuous = false;
   recognition.interimResults = false;
   recognition.onstart = () => { isRecording = true; micBtn.classList.add("recording"); addMsg("🎤 Listening...", "ai"); };
-  recognition.onresult = (event) => handleCommand(event.results[0][0].transcript);
-  recognition.onerror = (event) => { isRecording = false; micBtn.classList.remove("recording"); aiReply("Voice error: " + event.error + ". You can type instead."); };
+  recognition.onresult = (event) => sendCommand(event.results[0][0].transcript);
+  recognition.onerror = (event) => { isRecording = false; micBtn.classList.remove("recording"); aiReply("Voice error: " + event.error); };
   recognition.onend = () => { isRecording = false; micBtn.classList.remove("recording"); };
-} else {
-  micBtn.addEventListener("click", () => aiReply("Voice input not supported on this browser. Please type instead."));
 }
 
 micBtn.addEventListener("click", () => {
-  if (!recognition) return;
+  if (!recognition) { aiReply("Voice input not supported."); return; }
   if (isRecording) recognition.stop();
   else { window.speechSynthesis.cancel(); try { recognition.start(); } catch(e){} }
 });
 
 updateUI();
-setTimeout(() => aiReply("Hello! I am your Car AI. Try saying: start car, unlock doors, turn on AC, or status."), 400);
+connectMQTT();
+addMsg("Remote AI ready. Tap 'Mode' to switch this device between Controller and Car Unit.", "ai");
 </script>
 </body>
-</html>
+                                               </html>
