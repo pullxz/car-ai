@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Car AI - Final Demo & Report</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, Roboto, sans-serif; background: #0f172a; color: #e2e8f0;
+         height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header { background: #1e293b; padding: 5px 10px; text-align: center; border-bottom: 1px solid #334155; }
+  header h1 { font-size: 14px; color: #38bdf8; }
+  header p { font-size: 9.5px; color: #94a3b8; }
+  .net-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap;
+             padding: 4px 8px; background: #111827; border-bottom: 1px solid #334155; font-size: 10.5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 3px; }
+  .dot.connecting { background: #f59e0b; }
+  .dot.online { background: #22c55e; }
+  .dot.offline { background: #ef4444; }
+  .btn-small { background: #334155; color: #e2e8f0; border: none; padding: 3px 7px; border-radius: 10px;
+               font-size: 10px; width: auto; height: auto; cursor: pointer; }
+  .btn-small.car-mode { background: #f59e0b; color: #0f172a; font-weight: bold; }
+  .btn-small.sim-on { background: #0284c7; color: white; font-weight: bold; }
+  #authBadge { font-size: 9.5px; padding: 2px 5px; border-radius: 8px; background: #7f1d1d; color: #fecaca; }
+  #authBadge.ok { background: #14532d; color: #bbf7d0; }
+  .status-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+                  padding: 5px 8px; background: #1e293b; border-bottom: 1px solid #334155; }
+  .stat { background: #0f172a; border: 1px solid #334155; border-radius: 7px; padding: 2px; text-align: center; }
+  .stat .label { color: #94a3b8; font-size: 8.5px; }
+  .stat .value { font-weight: bold; font-size: 11px; margin-top: 1px; }
+  .on { color: #22c55e; } .off { color: #ef4444; }
+  .locked { color: #f59e0b; } .unlocked { color: #22c55e; }
+  .warn { color: #f59e0b; }
+  .safety-strip { display: flex; justify-content: space-around; padding: 3px 8px; font-size: 10px;
+                  background: #0b1220; border-bottom: 1px solid #334155; color: #94a3b8; }
+  #chat { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .msg { max-width: 86%; padding: 6px 10px; border-radius: 12px; font-size: 12px; line-height: 1.3; word-wrap: break-word; }
+  .user { align-self: flex-end; background: #2563eb; color: white; border-bottom-right-radius: 3px; }
+  .ai { align-self: flex-start; background: #334155; color: #e2e8f0; border-bottom-left-radius: 3px; }
+  .input-bar { display: flex; gap: 5px; padding: 7px; background: #1e293b; border-top: 1px solid #334155; }
+  #textInput { flex: 1; padding: 7px 10px; border-radius: 16px; border: 1px solid #475569;
+               background: #0f172a; color: #e2e8f0; font-size: 12px; outline: none; }
+  button { border: none; border-radius: 50%; width: 38px; height: 38px; font-size: 14px; cursor: pointer;
+           display: flex; align-items: center; justify-content: center; }
+  #sendBtn { background: #2563eb; color: white; }
+  #micBtn { background: #16a34a; color: white; }
+  #micBtn.recording { background: #dc2626; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚗 Car AI - Final Demo (Toyota Avalon 2005 Target)</h1>
+  <p>PIN: 1234 · 60s Auto-Stop · OBD Bridge Boss Mode · Zero Wire Cut</p>
+</header>
+
+<div class="net-bar">
+  <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
+  <span id="authBadge">PIN: LOCKED</span>
+  <button id="simBtn" class="btn-small sim-on" onclick="toggleSim()">Sim: ON</button>
+  <button id="roleBtn" class="btn-small" onclick="toggleRole()">Controller</button>
+</div>
+
+<div class="status-panel">
+  <div class="stat"><div class="label">ENGINE</div><div class="value" id="v-engine">OFF</div></div>
+  <div class="stat"><div class="label">DOORS</div><div class="value" id="v-doors">LOCKED</div></div>
+  <div class="stat"><div class="label">AC</div><div class="value" id="v-ac">OFF</div></div>
+  <div class="stat"><div class="label">FUEL</div><div class="value" id="v-fuel">65%</div></div>
+  <div class="stat"><div class="label">BATTERY</div><div class="value" id="v-battery">12.6V</div></div>
+  <div class="stat"><div class="label">FAULT</div><div class="value" id="v-fault">NONE</div></div>
+  <div class="stat"><div class="label">TEMP</div><div class="value" id="v-temp">35°C</div></div>
+  <div class="stat"><div class="label">RPM</div><div class="value" id="v-rpm">0</div></div>
+  <div class="stat"><div class="label">HOOD</div><div class="value" id="v-hood">CLOSED</div></div>
+</div>
+
+<div class="safety-strip">
+  <span>Brake: <b id="v-brake">ON</b></span>
+  <span>Alarm: <b id="v-alarm">ARMED</b></span>
+  <span>Bridge: <b id="v-bridge">SIMULATOR</b></span>
+</div>
+
+<div id="chat"></div>
+
+<div class="input-bar">
+  <input id="textInput" type="text" placeholder="Try: report / bridge status / audit / pin 1234 / start car" autocomplete="off">
+  <button id="sendBtn">➤</button>
+  <button id="micBtn">🎤</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const PIN = "1234";
+const AUTO_STOP_SECONDS = 60;
+const ROOM = "pullxz_car_demo1";
+const CMD_TOPIC = "carai/" + ROOM + "/cmd";
+const STATE_TOPIC = "carai/" + ROOM + "/state";
+const OBD_TOPIC = "carai/" + ROOM + "/obd";
+
+let mode = "controller";
+let localSim = true;
+let authPin = null;
+let bridgeSource = "SIMULATOR";
+let client = null;
+let autoStopAt = 0;
+let tickTimer = null;
+let auditLog = [];
+
+let car = {
+  engine: "OFF", doors: "LOCKED", ac: "OFF", fuel: 65, battery: 12.6,
+  fault: "NONE", temp: 35, rpm: 0, hood: "CLOSED", brake: "ON", alarm: "ARMED"
+};
+
+const chatEl = document.getElementById("chat");
+const textInput = document.getElementById("textInput");
+const sendBtn = document.getElementById("sendBtn");
+const micBtn = document.getElementById("micBtn");
+const netDot = document.getElementById("netDot");
+const netText = document.getElementById("netText");
+const roleBtn = document.getElementById("roleBtn");
+const simBtn = document.getElementById("simBtn");
+const authBadge = document.getElementById("authBadge");
+
+function logEvent(e) {
+  const t = new Date().toLocaleTimeString();
+  auditLog.unshift(t + " - " + e);
+  if (auditLog.length > 10) auditLog.pop();
+}
+function updateAuthBadge() {
+  if (mode === "car" || authPin === PIN) {
+    authBadge.textContent = "PIN: OK ✅"; authBadge.className = "ok";
+  } else {
+    authBadge.textContent = "PIN: LOCKED"; authBadge.className = "";
+  }
+}
+function setNet(state, text) {
+  netDot.className = "dot " + state; netText.textContent = text;
+}
+function updateUI() {
+  setVal("v-engine", car.engine, car.engine === "ON" ? "on" : "off");
+  setVal("v-doors", car.doors, car.doors === "LOCKED" ? "locked" : "unlocked");
+  setVal("v-ac", car.ac, car.ac === "ON" ? "on" : "off");
+  setVal("v-fault", car.fault, car.fault === "NONE" ? "on" : "warn");
+  setVal("v-hood", car.hood, car.hood === "CLOSED" ? "on" : "off");
+  document.getElementById("v-fuel").textContent = Math.round(car.fuel) + "%";
+  document.getElementById("v-battery").textContent = car.battery.toFixed(1) + "V";
+  document.getElementById("v-temp").textContent = Math.round(car.temp) + "°C";
+  document.getElementById("v-rpm").textContent = Math.round(car.rpm);
+  document.getElementById("v-brake").textContent = car.brake;
+  document.getElementById("v-alarm").textContent = car.alarm;
+  document.getElementById("v-bridge").textContent = bridgeSource;
+  updateAuthBadge();
+}
+function setVal(id, text, cls) {
+  const el = document.getElementById(id); el.textContent = text; el.className = "value " + cls;
+}
+function addMsg(text, who) {
+  const div = document.createElement("div"); div.className = "msg " + who; div.textContent = text;
+  chatEl.appendChild(div); chatEl.scrollTop = chatEl.scrollHeight;
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.rate = 1; u.pitch = 1;
+  window.speechSynthesis.speak(u);
+}
+function aiReply(text) { addMsg(text, "ai"); speak(text); }
+
+function processCarCommand(raw, pin) {
+  if (pin !== PIN) {
+    logEvent("BLOCKED (No PIN): " + raw);
+    return "Security alert: PIN required or incorrect. Say 'pin 1234' first.";
+  }
+  const cmd = raw.toLowerCase().trim();
+
+  if (cmd.includes("report") || cmd.includes("summary") || cmd.includes("about project")) {
+    return "Project Summary: AI Car Remote Control for Toyota Avalon 2005 Automatic. Phase 1: Voice/Text AI. Phase 2: Internet MQTT remote control. Phase 2.5: PIN security, 60s auto-stop, diagnostics. Phase 3: Read-only OBD-II bridge + zero-cut aftermarket remote starter plan. Safety interlocks: Hood, Parking Brake, Doors, Fuel, Immobilizer. Zero wires cut.";
+  }
+  if (cmd.includes("bridge status") || cmd === "bridge") {
+    return `Bridge source: ${bridgeSource}. OBD topic ready for read-only telemetry. Control requires zero-cut aftermarket module.`;
+  }
+  if (cmd.includes("audit") || cmd.includes("log")) {
+    if (!auditLog.length) return "Audit log is empty.";
+    return "Last events: " + auditLog.slice(0, 5).join(" | ");
+  }
+  if (cmd.includes("emergency") || cmd.includes("e stop")) {
+    logEvent("EMERGENCY STOP");
+    car.engine = "OFF"; car.ac = "OFF"; car.doors = "LOCKED";
+    car.battery = 12.6; car.rpm = 0; car.temp = 35; car.brake = "ON"; autoStopAt = 0;
+    updateUI();
+    return "EMERGENCY STOP activated. Engine OFF, AC OFF, doors LOCKED, parking brake ON.";
+  }
+  if (cmd.includes("open hood") || cmd.includes("open bonnet")) {
+    if (car.engine === "ON") { logEvent("BLOCKED hood open while engine ON"); return "Safety: Stop engine before opening hood."; }
+    car.hood = "OPEN"; logEvent("Hood OPEN"); updateUI(); return "Hood OPEN (demo). Remote start blocked.";
+  }
+  if (cmd.includes("close hood") || cmd.includes("close bonnet")) {
+    car.hood = "CLOSED"; logEvent("Hood CLOSED"); updateUI(); return "Hood CLOSED. Remote start allowed.";
+  }
+  if (cmd.includes("release brake") || cmd.includes("brake off")) {
+    car.brake = "OFF"; logEvent("Brake released"); updateUI(); return "Parking brake released (demo).";
+  }
+  if (cmd.includes("apply brake") || cmd.includes("brake on")) {
+    car.brake = "ON"; logEvent("Brake applied"); updateUI(); return "Parking brake applied.";
+  }
+  if (cmd.includes("arm alarm")) { car.alarm = "ARMED"; updateUI(); return "Alarm ARMED."; }
+  if (cmd.includes("disarm alarm")) { car.alarm = "DISARMED"; updateUI(); return "Alarm DISARMED."; }
+
+  if ((cmd.includes("start") && (cmd.includes("car") || cmd.includes("engine"))) || cmd === "start") {
+    if (car.fuel < 5) { logEvent("BLOCKED start: low fuel"); return "Safety: Fuel critically low. Cannot start."; }
+    if (car.hood !== "CLOSED") { logEvent("BLOCKED start: hood open"); return "Safety: Hood is OPEN. Remote start blocked."; }
+    if (car.brake !== "ON") { logEvent("BLOCKED start: brake OFF"); return "Safety: Parking brake must be ON for remote start."; }
+    if (car.doors === "LOCKED") { logEvent("BLOCKED start: doors locked"); return "Doors are locked. Please unlock first, then I can start the car."; }
+    if (car.engine === "ON") return "Engine is already ON.";
+    car.engine = "ON"; car.battery = 14.1; car.rpm = 850; car.temp = 45; car.alarm = "DISARMED";
+    autoStopAt = Date.now() + AUTO_STOP_SECONDS * 1000;
+    logEvent("Engine STARTED");
+    updateUI();
+    return "Engine started. RPM 850. Battery charging. Safety auto-stop in " + AUTO_STOP_SECONDS + " seconds.";
+  }
+  if ((cmd.includes("stop") && (cmd.includes("car") || cmd.includes("engine"))) || cmd === "stop") {
+    if (car.engine === "OFF") return "Engine is already OFF.";
+    car.engine = "OFF"; car.ac = "OFF"; car.battery = 12.6; car.rpm = 0; car.temp = 40; autoStopAt = 0;
+    logEvent("Engine STOPPED"); updateUI(); return "Engine stopped and AC is off.";
+  }
+  if (cmd.includes("lock") && !cmd.includes("unlock")) {
+    if (car.engine === "ON") { logEvent("BLOCKED lock while engine ON"); return "Please stop the engine before locking the doors."; }
+    car.doors = "LOCKED"; car.alarm = "ARMED"; logEvent("Doors LOCKED"); updateUI(); return "Doors locked and alarm armed.";
+  }
+  if (cmd.includes("unlock")) {
+    car.doors = "UNLOCKED"; car.alarm = "DISARMED"; logEvent("Doors UNLOCKED"); updateUI(); return "Doors unlocked and alarm disarmed.";
+  }
+  if (cmd.includes("ac") || cmd.includes("air") || cmd.includes("cooling")) {
+    if (cmd.includes("off") || cmd.includes("stop")) {
+      if (car.ac === "OFF") return "AC is already off.";
+      car.ac = "OFF"; updateUI(); return "AC turned off.";
+    } else {
+      if (car.engine === "OFF") return "Please start the engine before turning on the AC.";
+      if (car.ac === "ON") return "AC is already on.";
+      car.ac = "ON"; updateUI(); return "AC turned on.";
+    }
+  }
+  if (cmd.includes("simulate fault") || cmd.includes("inject fault")) {
+    car.fault = "CHECK ENGINE (DEMO)"; logEvent("Fault injected"); updateUI();
+    return "Demo fault injected: Check engine light ON.";
+  }
+  if (cmd.includes("clear fault") || cmd.includes("reset fault")) {
+    car.fault = "NONE"; logEvent("Fault cleared"); updateUI(); return "Fault cleared. Car is healthy.";
+  }
+  if (cmd.includes("status") || cmd.includes("everything") || cmd.includes("all")) {
+    updateUI();
+    return `Status: Engine ${car.engine}, RPM ${Math.round(car.rpm)}, Temp ${Math.round(car.temp)}C, Doors ${car.doors}, AC ${car.ac}, Hood ${car.hood}, Brake ${car.brake}, Alarm ${car.alarm}, Fuel ${Math.round(car.fuel)}%, Battery ${car.battery.toFixed(1)}V, Fault ${car.fault}.`;
+  }
+  if (cmd.includes("fuel") || cmd.includes("petrol") || cmd.includes("gas")) return `Fuel is ${Math.round(car.fuel)} percent.`;
+  if (cmd.includes("battery")) return `Battery is ${car.battery.toFixed(1)} volts.`;
+  if (cmd.includes("temp") || cmd.includes("temperature")) return `Engine temperature is ${Math.round(car.temp)} degrees Celsius.`;
+  if (cmd.includes("fault") || cmd.includes("error") || cmd.includes("problem")) {
+    return car.fault === "NONE" ? "No faults detected. Car is healthy." : `Fault: ${car.fault}`;
+  }
+  if (cmd.includes("help") || cmd.includes("what can")) {
+    return "Try: report, pin 1234, unlock doors, start car, AC on, stop car, lock doors, open hood, release brake, simulate fault, emergency stop, status.";
+  }
+  return "Did not understand. Try 'report', 'bridge status', 'audit', 'pin 1234', 'start car', or 'status'.";
+}
+
+function publishState(replyText) {
+  if (!client || !client.connected) return;
+  client.publish(STATE_TOPIC, JSON.stringify({ car: car, reply: replyText || null, autoStopAt: autoStopAt }));
+}
+function toggleSim() {
+  localSim = !localSim;
+  simBtn.textContent = localSim ? "Sim: ON" : "Sim: OFF";
+  simBtn.className = "btn-small " + (localSim ? "sim-on" : "");
+  addMsg(localSim ? "Single-phone Simulator ON." : "Single-phone Simulator OFF. Waiting for CAR UNIT or OBD bridge.", "ai");
+}
+function toggleRole() {
+  mode = (mode === "controller") ? "car" : "controller";
+  if (mode === "car") {
+    roleBtn.textContent = "CAR UNIT 🚙"; roleBtn.classList.add("car-mode");
+    addMsg("CAR UNIT mode active.", "ai"); publishState(null);
+  } else {
+    roleBtn.textContent = "Controller"; roleBtn.classList.remove("car-mode");
+    addMsg("CONTROLLER mode active.", "ai");
+  }
+  updateAuthBadge();
+}
+function connectMQTT() {
+  setNet("connecting", "Connecting...");
+  client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", {
+    clientId: "carai_" + Math.random().toString(16).slice(2, 10),
+    keepalive: 30, reconnectPeriod: 3000, connectTimeout: 10000
+  });
+  client.on("connect", () => {
+    setNet("online", "Connected 🌐");
+    client.subscribe([CMD_TOPIC, STATE_TOPIC, OBD_TOPIC]);
+    if (mode === "car") publishState(null);
+  });
+  client.on("reconnect", () => setNet("connecting", "Reconnecting..."));
+  client.on("offline", () => setNet("offline", "Offline"));
+  client.on("error", (err) => setNet("offline", "Error: " + err.message));
+
+  client.on("message", (topic, payload) => {
+    let data;
+    try { data = JSON.parse(payload.toString()); } catch(e) { return; }
+
+    if (topic === CMD_TOPIC && mode === "car") {
+      const reply = processCarCommand(data.cmd, data.pin);
+      publishState(reply);
+    }
+    if (topic === STATE_TOPIC && mode === "controller" && !localSim) {
+      if (data.car) { car = data.car; updateUI(); }
+      if (data.reply) { addMsg(data.reply, "ai"); speak(data.reply); }
+    }
+    if (topic === OBD_TOPIC) {
+      bridgeSource = "OBD_BRIDGE";
+      if (typeof data.fuel === "number") car.fuel = data.fuel;
+      if (typeof data.battery === "number") car.battery = data.battery;
+      if (typeof data.temp === "number") car.temp = data.temp;
+      if (typeof data.rpm === "number") {
+        car.rpm = data.rpm;
+        if (data.rpm > 0 && car.engine === "OFF") {
+          car.engine = "ON";
+          car.ac = "OFF";
+        } else if (data.rpm === 0 && car.engine === "ON") {
+          car.engine = "OFF";
+          car.ac = "OFF";
+        }
+      }
+      if (data.fault) car.fault = data.fault;
+      logEvent("OBD telemetry received: RPM " + Math.round(car.rpm));
+      updateUI();
+    }
+  });
+}
+function sendCommand(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  addMsg(text, "user");
+
+  const pinMatch = text.toLowerCase().match(/^pin\s+(\d+)/);
+  if (pinMatch) {
+    if (pinMatch[1] === PIN) {
+      authPin = PIN; updateAuthBadge();
+      const okText = "PIN accepted. Controller authorized.";
+      addMsg(okText, "ai"); speak(okText); logEvent("PIN accepted");
+    } else {
+      authPin = null; updateAuthBadge();
+      const badText = "Wrong PIN. Access denied.";
+      addMsg(badText, "ai"); speak(badText); logEvent("Wrong PIN attempt");
+    }
+    return;
+  }
+  if (mode === "car") {
+    const reply = processCarCommand(text, PIN);
+    publishState(reply); addMsg("(Car Unit): " + reply, "ai"); return;
+  }
+  if (localSim) {
+    const reply = processCarCommand(text, authPin);
+    updateUI(); addMsg(reply, "ai"); speak(reply); publishState(null); return;
+  }
+  if (!client || !client.connected) { aiReply("Not connected yet. Wait for Connected 🌐 or turn Sim ON."); return; }
+  client.publish(CMD_TOPIC, JSON.stringify({ cmd: text, pin: authPin }));
+}
+function startTelemetryLoop() {
+  if (tickTimer) clearInterval(tickTimer);
+  tickTimer = setInterval(() => {
+    const isCarUnit = (mode === "car") || (mode === "controller" && localSim);
+    if (!isCarUnit) return;
+
+    // If OBD_BRIDGE is active, do NOT overwrite RPM/Temp/Fuel/Battery with local sim decay
+    if (bridgeSource === "OBD_BRIDGE") {
+      if (autoStopAt && Date.now() >= autoStopAt) {
+        car.engine = "OFF"; car.ac = "OFF"; car.battery = 12.6; car.rpm = 0; autoStopAt = 0;
+        updateUI();
+        const msg = "Safety auto-stop: Engine stopped after timeout.";
+        logEvent("Auto-stop timeout");
+        addMsg(msg, "ai"); speak(msg); publishState(null);
+      }
+      return;
+    }
+
+    if (car.engine === "ON") {
+      car.fuel = Math.max(0, car.fuel - 1);
+      if (car.ac === "ON") car.fuel = Math.max(0, car.fuel - 1);
+      car.temp = Math.min(90, car.temp + 3);
+      car.rpm = car.ac === "ON" ? 950 : 850;
+      if (car.fuel <= 15 && car.fault === "NONE") car.fault = "LOW FUEL";
+    } else {
+      car.rpm = 0; car.temp = Math.max(35, car.temp - 2);
+    }
+    if (autoStopAt && Date.now() >= autoStopAt) {
+      car.engine = "OFF"; car.ac = "OFF"; car.battery = 12.6; car.rpm = 0; autoStopAt = 0;
+      updateUI();
+      const msg = "Safety auto-stop: Engine stopped after timeout.";
+      logEvent("Auto-stop timeout");
+      if (mode === "car") publishState(msg);
+      else if (localSim) { addMsg(msg, "ai"); speak(msg); publishState(null); }
+      return;
+    }
+    updateUI();
+    if (mode === "car" || localSim) publishState(null);
+  }, 5000);
+}
+function sendText() {
+  const text = textInput.value.trim();
+  if (!text) return;
+  textInput.value = ""; sendCommand(text);
+}
+sendBtn.addEventListener("click", sendText);
+textInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null, isRecording = false;
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-US"; recognition.continuous = false; recognition.interimResults = false;
+  recognition.onstart = () => { isRecording = true; micBtn.classList.add("recording"); addMsg("🎤 Listening...", "ai"); };
+  recognition.onresult = (event) => sendCommand(event.results[0][0].transcript);
+  recognition.onerror = (event) => { isRecording = false; micBtn.classList.remove("recording"); aiReply("Voice error: " + event.error); };
+  recognition.onend = () => { isRecording = false; micBtn.classList.remove("recording"); };
+}
+micBtn.addEventListener("click", () => {
+  if (!recognition) { aiReply("Voice input not supported."); return; }
+  if (isRecording) recognition.stop();
+  else { window.speechSynthesis.cancel(); try { recognition.start(); } catch(e){} }
+});
+
+updateUI();
+connectMQTT();
+startTelemetryLoop();
+addMsg("Final demo ready. Try: 'report', 'bridge status', or 'pin 1234' then 'start car'.", "ai");
+</script>
+</body>
+</html>
