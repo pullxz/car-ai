@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OBD-II Bridge Simulator (Read-Only)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, Roboto, sans-serif; background: #111827; color: #e2e8f0; padding: 12px; }
+  h1 { font-size: 16px; color: #38bdf8; text-align: center; margin-bottom: 4px; }
+  p.sub { font-size: 11px; color: #94a3b8; text-align: center; margin-bottom: 12px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; font-size: 13px; }
+  .val { font-weight: bold; color: #22c55e; }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  button { background: #334155; color: #e2e8f0; border: none; padding: 8px; border-radius: 8px;
+           font-size: 12px; cursor: pointer; }
+  button:active { transform: scale(0.97); }
+  button.active { background: #2563eb; color: white; font-weight: bold; }
+  button.danger { background: #7f1d1d; color: #fecaca; }
+  .net { font-size: 11px; text-align: center; margin-bottom: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; background: #f59e0b; }
+  .dot.online { background: #22c55e; }
+  .dot.offline { background: #ef4444; }
+</style>
+</head>
+<body>
+
+<h1>🔌 OBD-II Bridge Simulator</h1>
+<p class="sub">Read-Only Telemetry: Fuel, Battery, Temp, RPM, DTC Faults</p>
+
+<div class="net">
+  <span id="netDot" class="dot"></span>
+  <span id="netText">Connecting to MQTT...</span>
+</div>
+
+<div class="card">
+  <div class="row"><span>Fuel Level</span><span class="val" id="s-fuel">65%</span></div>
+  <div class="row"><span>Battery Voltage</span><span class="val" id="s-bat">12.6V</span></div>
+  <div class="row"><span>Coolant Temp</span><span class="val" id="s-temp">35°C</span></div>
+  <div class="row"><span>Engine RPM</span><span class="val" id="s-rpm">0</span></div>
+  <div class="row"><span>DTC Fault</span><span class="val" id="s-fault">NONE</span></div>
+</div>
+
+<div class="card">
+  <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">Engine / RPM Preset</div>
+  <div class="btn-grid">
+    <button onclick="setRpm(0, 35, 12.6)">Engine OFF</button>
+    <button onclick="setRpm(850, 65, 14.1)">Idle 850 RPM</button>
+    <button onclick="setRpm(2500, 85, 14.2)">Rev 2500 RPM</button>
+    <button onclick="setRpm(900, 105, 14.0)" class="danger">Overheat 105°C</button>
+  </div>
+</div>
+
+<div class="card">
+  <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">Fuel & Battery Test</div>
+  <div class="btn-grid">
+    <button onclick="setFuel(65)">Fuel 65%</button>
+    <button onclick="setFuel(15)">Low Fuel 15%</button>
+    <button onclick="setFuel(5)">Critical 5%</button>
+    <button onclick="setBat(11.8)">Weak Battery 11.8V</button>
+  </div>
+</div>
+
+<div class="card">
+  <div style="font-size:12px;color:#94a3b8;margin-bottom:6px;">OBD-II Trouble Codes (DTC)</div>
+  <div class="btn-grid">
+    <button onclick="setFault('NONE')">Clear Fault</button>
+    <button onclick="setFault('P0300 MISFIRE')">P0300 Misfire</button>
+    <button onclick="setFault('P0420 CATALYST')">P0420 Catalyst</button>
+    <button onclick="setFault('P0171 LEAN')">P0171 Lean</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const ROOM = "pullxz_car_demo1";
+const OBD_TOPIC = "carai/" + ROOM + "/obd";
+
+let obd = { fuel: 65, battery: 12.6, temp: 35, rpm: 0, fault: "NONE" };
+let client = null;
+
+const netDot = document.getElementById("netDot");
+const netText = document.getElementById("netText");
+
+function render() {
+  document.getElementById("s-fuel").textContent = Math.round(obd.fuel) + "%";
+  document.getElementById("s-bat").textContent = obd.battery.toFixed(1) + "V";
+  document.getElementById("s-temp").textContent = Math.round(obd.temp) + "°C";
+  document.getElementById("s-rpm").textContent = Math.round(obd.rpm);
+  document.getElementById("s-fault").textContent = obd.fault;
+}
+
+function publishOBD() {
+  render();
+  if (!client || !client.connected) return;
+  client.publish(OBD_TOPIC, JSON.stringify({
+    fuel: obd.fuel,
+    battery: obd.battery,
+    temp: obd.temp,
+    rpm: obd.rpm,
+    fault: obd.fault,
+    source: "ELM327_SIM_READONLY"
+  }));
+}
+
+function setRpm(rpm, temp, bat) {
+  obd.rpm = rpm; obd.temp = temp; obd.battery = bat;
+  publishOBD();
+}
+function setFuel(f) { obd.fuel = f; publishOBD(); }
+function setBat(b) { obd.battery = b; publishOBD(); }
+function setFault(code) { obd.fault = code; publishOBD(); }
+
+client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", {
+  clientId: "obd_sim_" + Math.random().toString(16).slice(2, 10),
+  keepalive: 30, reconnectPeriod: 3000, connectTimeout: 10000
+});
+
+client.on("connect", () => {
+  netDot.className = "dot online";
+  netText.textContent = "Connected 🌐 - Publishing OBD data";
+  publishOBD();
+});
+client.on("reconnect", () => { netDot.className = "dot"; netText.textContent = "Reconnecting..."; });
+client.on("offline", () => { netDot.className = "dot offline"; netText.textContent = "Offline"; });
+client.on("error", (e) => { netDot.className = "dot offline"; netText.textContent = "Error: " + e.message; });
+
+setInterval(publishOBD, 3000);
+render();
+</script>
+</body>
+</html>
