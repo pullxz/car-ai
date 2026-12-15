@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Car AI - Phase 1 Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, Roboto, sans-serif; background: #0f172a; color: #e2e8f0;
+         height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header { background: #1e293b; padding: 12px 16px; text-align: center; border-bottom: 1px solid #334155; }
+  header h1 { font-size: 18px; color: #38bdf8; }
+  header p { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+  .status-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+                  padding: 10px 16px; background: #1e293b; border-bottom: 1px solid #334155; }
+  .stat { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 6px; text-align: center; }
+  .stat .label { color: #94a3b8; font-size: 10px; }
+  .stat .value { font-weight: bold; font-size: 13px; margin-top: 2px; }
+  .on { color: #22c55e; } .off { color: #ef4444; }
+  .locked { color: #f59e0b; } .unlocked { color: #22c55e; }
+  #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 80%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+  .user { align-self: flex-end; background: #2563eb; color: white; border-bottom-right-radius: 4px; }
+  .ai { align-self: flex-start; background: #334155; color: #e2e8f0; border-bottom-left-radius: 4px; }
+  .input-bar { display: flex; gap: 8px; padding: 12px; background: #1e293b; border-top: 1px solid #334155; }
+  #textInput { flex: 1; padding: 10px 14px; border-radius: 24px; border: 1px solid #475569;
+               background: #0f172a; color: #e2e8f0; font-size: 14px; outline: none; }
+  #textInput:focus { border-color: #38bdf8; }
+  button { border: none; border-radius: 50%; width: 46px; height: 46px; font-size: 18px; cursor: pointer;
+           display: flex; align-items: center; justify-content: center; }
+  button:active { transform: scale(0.92); }
+  #sendBtn { background: #2563eb; color: white; }
+  #micBtn { background: #16a34a; color: white; }
+  #micBtn.recording { background: #dc2626; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.7); } 50% { box-shadow: 0 0 0 10px rgba(220,38,38,0); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚗 Car AI - Phase 1 Demo</h1>
+  <p>Virtual car only · No real car touched</p>
+</header>
+
+<div class="status-panel">
+  <div class="stat"><div class="label">ENGINE</div><div class="value" id="v-engine">OFF</div></div>
+  <div class="stat"><div class="label">DOORS</div><div class="value" id="v-doors">LOCKED</div></div>
+  <div class="stat"><div class="label">AC</div><div class="value" id="v-ac">OFF</div></div>
+  <div class="stat"><div class="label">FUEL</div><div class="value" id="v-fuel">65%</div></div>
+  <div class="stat"><div class="label">BATTERY</div><div class="value" id="v-battery">12.6V</div></div>
+  <div class="stat"><div class="label">FAULT</div><div class="value" id="v-fault">NONE</div></div>
+</div>
+
+<div id="chat"></div>
+
+<div class="input-bar">
+  <input id="textInput" type="text" placeholder="Type: Start my car..." autocomplete="off">
+  <button id="sendBtn" title="Send">➤</button>
+  <button id="micBtn" title="Voice">🎤</button>
+</div>
+
+<script>
+const car = { engine: "OFF", doors: "LOCKED", ac: "OFF", fuel: 65, battery: 12.6, fault: "NONE" };
+
+const chatEl = document.getElementById("chat");
+const textInput = document.getElementById("textInput");
+const sendBtn = document.getElementById("sendBtn");
+const micBtn = document.getElementById("micBtn");
+
+function updateUI() {
+  setVal("v-engine", car.engine, car.engine === "ON" ? "on" : "off");
+  setVal("v-doors", car.doors, car.doors === "LOCKED" ? "locked" : "unlocked");
+  setVal("v-ac", car.ac, car.ac === "ON" ? "on" : "off");
+  document.getElementById("v-fuel").textContent = car.fuel + "%";
+  document.getElementById("v-battery").textContent = car.battery.toFixed(1) + "V";
+  document.getElementById("v-fault").textContent = car.fault;
+}
+function setVal(id, text, cls) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = "value " + cls;
+}
+function addMsg(text, who) {
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1; u.pitch = 1;
+  window.speechSynthesis.speak(u);
+}
+function aiReply(text) { addMsg(text, "ai"); speak(text); }
+
+function handleCommand(raw) {
+  const cmd = raw.toLowerCase().trim();
+  addMsg(raw, "user");
+
+  if ((cmd.includes("start") && (cmd.includes("car") || cmd.includes("engine"))) || cmd === "start") {
+    if (car.doors === "LOCKED") aiReply("Doors are locked. Please unlock first, then I can start the car.");
+    else if (car.engine === "ON") aiReply("Engine is already ON.");
+    else { car.engine = "ON"; car.battery = 14.1; aiReply("Engine started. Battery is now charging."); }
+    updateUI(); return;
+  }
+
+  if ((cmd.includes("stop") && (cmd.includes("car") || cmd.includes("engine"))) || cmd === "stop") {
+    if (car.engine === "OFF") aiReply("Engine is already OFF.");
+    else { car.engine = "OFF"; car.ac = "OFF"; car.battery = 12.6; aiReply("Engine stopped and AC is off."); }
+    updateUI(); return;
+  }
+
+  if (cmd.includes("lock") && !cmd.includes("unlock")) {
+    if (car.engine === "ON") aiReply("Please stop the engine before locking the doors.");
+    else { car.doors = "LOCKED"; aiReply("Doors locked."); }
+    updateUI(); return;
+  }
+
+  if (cmd.includes("unlock")) {
+    car.doors = "UNLOCKED"; aiReply("Doors unlocked."); updateUI(); return;
+  }
+
+  if (cmd.includes("ac") || cmd.includes("air") || cmd.includes("cooling")) {
+    if (cmd.includes("off") || cmd.includes("stop")) {
+      if (car.ac === "OFF") aiReply("AC is already off.");
+      else { car.ac = "OFF"; aiReply("AC turned off."); }
+    } else {
+      if (car.engine === "OFF") aiReply("Please start the engine before turning on the AC.");
+      else if (car.ac === "ON") aiReply("AC is already on.");
+      else { car.ac = "ON"; aiReply("AC turned on."); }
+    }
+    updateUI(); return;
+  }
+
+  if (cmd.includes("status") || cmd.includes("everything") || cmd.includes("all")) {
+    aiReply(`Current status: Engine ${car.engine}, doors ${car.doors}, AC ${car.ac}, fuel ${car.fuel} percent, battery ${car.battery.toFixed(1)} volts, fault ${car.fault}.`);
+    updateUI(); return;
+  }
+  if (cmd.includes("fuel") || cmd.includes("petrol") || cmd.includes("gas")) {
+    aiReply(`Fuel is at ${car.fuel} percent.`); return;
+  }
+  if (cmd.includes("battery")) {
+    aiReply(`Battery is ${car.battery.toFixed(1)} volts.`); return;
+  }
+  if (cmd.includes("fault") || cmd.includes("error") || cmd.includes("problem")) {
+    aiReply(car.fault === "NONE" ? "No faults detected. Car is healthy." : `Fault: ${car.fault}`); return;
+  }
+  if (cmd.includes("help") || cmd.includes("what can")) {
+    aiReply("You can say: start car, stop car, lock doors, unlock doors, turn on AC, turn off AC, status, fuel, battery, fault."); return;
+  }
+  aiReply("Sorry, I did not understand that. Try: start car, stop car, lock doors, unlock doors, AC on, AC off, status.");
+}
+
+function sendText() {
+  const text = textInput.value.trim();
+  if (!text) return;
+  textInput.value = "";
+  handleCommand(text);
+}
+sendBtn.addEventListener("click", sendText);
+textInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null, isRecording = false;
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.onstart = () => { isRecording = true; micBtn.classList.add("recording"); addMsg("🎤 Listening...", "ai"); };
+  recognition.onresult = (event) => handleCommand(event.results[0][0].transcript);
+  recognition.onerror = (event) => { isRecording = false; micBtn.classList.remove("recording"); aiReply("Voice error: " + event.error + ". You can type instead."); };
+  recognition.onend = () => { isRecording = false; micBtn.classList.remove("recording"); };
+} else {
+  micBtn.addEventListener("click", () => aiReply("Voice input not supported on this browser. Please type instead."));
+}
+
+micBtn.addEventListener("click", () => {
+  if (!recognition) return;
+  if (isRecording) recognition.stop();
+  else { window.speechSynthesis.cancel(); try { recognition.start(); } catch(e){} }
+});
+
+updateUI();
+setTimeout(() => aiReply("Hello! I am your Car AI. Try saying: start car, unlock doors, turn on AC, or status."), 400);
+</script>
+</body>
+</html>
