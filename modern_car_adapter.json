@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "project": "Car AI Universal Any-Car System",
+  "description": "Adapter contract for modern connected cars, EVs, hybrids, and CAN-bridge integrations.",
+  "supported_car_types": [
+    {
+      "type": "MODERN_OEM_CONNECTED",
+      "examples": ["Toyota Connected / Remote Connect", "FordPass", "Hyundai Bluelink", "HondaLink", "OnStar", "Tesla Fleet API"],
+      "requires_aftermarket_starter": false,
+      "how_it_works": "Owner authorizes app/API access for their VIN/account. Commands are sent to the car's built-in telematics module.",
+      "auth": {
+        "type": "OAUTH2_OR_OWNER_TOKEN",
+        "fields": ["vin", "owner_account", "access_token", "refresh_token"]
+      }
+    },
+    {
+      "type": "BLUETOOTH_OR_WIFI_CAN_BRIDGE",
+      "examples": ["ELM327 Bluetooth/WiFi", "Vgate iCar", "OBDLink MX+", "ESP32 CAN interface"],
+      "requires_aftermarket_starter": false,
+      "control_note": "Standard OBD-II is read-only. Control requires car-specific CAN gateway/aftermarket connected module or OEM app.",
+      "auth": {
+        "type": "LOCAL_PAIRING_OR_CAN_TOKEN",
+        "fields": ["adapter_mac_or_ip", "can_profile"]
+      }
+    }
+  ],
+  "command_map": {
+    "START_ENGINE": "Remote start / Power ON (EV/Hybrid: READY mode)",
+    "STOP_ENGINE": "Remote stop / Power OFF",
+    "LOCK": "Lock all doors",
+    "UNLOCK": "Unlock driver door / all doors",
+    "AC_ON": "Climate / AC preset ON",
+    "AC_OFF": "Climate OFF",
+    "EMERGENCY_STOP": "Stop engine + lock doors + climate OFF"
+  },
+  "telemetry_map": {
+    "fuel": "Fuel level % (Petrol/Diesel/Hybrid)",
+    "battery": "12V aux battery voltage, or EV traction battery % depending on field",
+    "temp": "Coolant temperature C (or EV pack temp)",
+    "rpm": "Engine RPM (0 for EV; EV uses rangeKm)",
+    "fault": "Active DTC / warning string",
+    "gear": "P / R / N / D if available",
+    "rangeKm": "EV/Hybrid range in km if available"
+  },
+  "safety_requirements": {
+    "gear_must_be_park_or_neutral": true,
+    "parking_brake_on": true,
+    "hood_closed": true,
+    "pin_required": "1234 (demo; change in production)",
+    "auto_stop_seconds": 60,
+    "manual_transmission": "blocked unless neutral safety switch installed"
+  },
+  "mqtt_topics": {
+    "cmd": "carai/pullxz_car_demo1/cmd",
+    "state": "carai/pullxz_car_demo1/state",
+    "obd": "carai/pullxz_car_demo1/obd"
+  }
+}
