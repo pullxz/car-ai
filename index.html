@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Car AI - Private & Business Edition</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: -apple-system, Roboto, sans-serif; background: #0f172a; color: #e2e8f0;
+         height: 100dvh; display: flex; flex-direction: column; }
+  header { background: #1e293b; padding: 4px 8px; text-align: center; border-bottom: 1px solid #334155; flex-shrink: 0; }
+  header h1 { font-size: 13px; color: #38bdf8; }
+  header p { font-size: 9px; color: #94a3b8; }
+  .net-bar { display: flex; align-items: center; justify-content: space-between; gap: 3px; flex-wrap: wrap;
+             padding: 3px 6px; background: #111827; border-bottom: 1px solid #334155; font-size: 10px; flex-shrink: 0; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 2px; }
+  .dot.connecting { background: #f59e0b; }
+  .dot.online { background: #22c55e; }
+  .dot.offline { background: #ef4444; }
+  .btn-small { background: #334155; color: #e2e8f0; border: none; padding: 3px 6px; border-radius: 8px;
+               font-size: 9.5px; width: auto; height: auto; cursor: pointer; }
+  .btn-small.car-mode { background: #f59e0b; color: #0f172a; font-weight: bold; }
+  .btn-small.sim-on { background: #0284c7; color: white; font-weight: bold; }
+  .btn-small.setup-btn { background: #7c3aed; color: white; }
+  #authBadge { font-size: 9px; padding: 2px 5px; border-radius: 6px; background: #7f1d1d; color: #fecaca; }
+  #authBadge.ok { background: #14532d; color: #bbf7d0; }
+  .status-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+                  padding: 4px 6px; background: #1e293b; border-bottom: 1px solid #334155; flex-shrink: 0; }
+  .stat { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 2px; text-align: center; }
+  .stat .label { color: #94a3b8; font-size: 8px; }
+  .stat .value { font-weight: bold; font-size: 10px; margin-top: 1px; }
+  .on { color: #22c55e; } .off { color: #ef4444; }
+  .locked { color: #f59e0b; } .unlocked { color: #22c55e; }
+  .warn { color: #f59e0b; }
+  .safety-strip { display: flex; justify-content: space-around; padding: 2px 6px; font-size: 9px;
+                  background: #0b1220; border-bottom: 1px solid #334155; color: #94a3b8; flex-wrap: wrap; gap: 3px; flex-shrink: 0; }
+  #chat { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+  .msg { max-width: 88%; padding: 6px 9px; border-radius: 11px; font-size: 11.5px; line-height: 1.3; word-wrap: break-word; }
+  .user { align-self: flex-end; background: #2563eb; color: white; border-bottom-right-radius: 3px; }
+  .ai { align-self: flex-start; background: #334155; color: #e2e8f0; border-bottom-left-radius: 3px; }
+  .input-bar { display: flex; gap: 4px; padding: 6px 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom));
+               background: #1e293b; border-top: 1px solid #334155; flex-shrink: 0; align-items: center; }
+  #textInput { flex: 1; padding: 7px 10px; border-radius: 16px; border: 1px solid #475569;
+               background: #0f172a; color: #e2e8f0; font-size: 12px; outline: none; min-width: 0; }
+  .round-btn { border: none; border-radius: 50%; width: 36px; height: 36px; font-size: 14px; cursor: pointer;
+               display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  #sendBtn { background: #2563eb; color: white; }
+  #micBtn { background: #16a34a; color: white; }
+  #micBtn.recording { background: #dc2626; }
+  /* Setup Modal */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center;
+           justify-content: center; z-index: 999; padding: 14px; }
+  .modal.show { display: flex; }
+  .modal-box { background: #1e293b; border: 1px solid #475569; border-radius: 12px; padding: 14px;
+               width: 100%; max-width: 340px; max-height: 90dvh; overflow-y: auto; }
+  .modal-box h2 { font-size: 15px; color: #38bdf8; margin-bottom: 8px; text-align: center; }
+  .modal-box label { display: block; font-size: 11px; color: #94a3b8; margin: 8px 0 3px; }
+  .modal-box input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569;
+                     background: #0f172a; color: #e2e8f0; font-size: 13px; outline: none; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .modal-actions button { flex: 1; padding: 9px; border-radius: 8px; border: none; font-size: 12.5px; cursor: pointer; }
+  #saveSetupBtn { background: #16a34a; color: white; font-weight: bold; }
+  #closeSetupBtn { background: #475569; color: white; }
+  .pin-change-btn { width: 100%; margin-top: 10px; padding: 8px; border-radius: 8px; border: 1px solid #38bdf8;
+                    background: #0c4a6e; color: #e0f2fe; font-size: 12px; font-weight: bold; cursor: pointer; }
+  #confirmPinChangeBtn { width: 100%; margin-top: 8px; padding: 8px; border-radius: 8px; border: none;
+                         background: #d97706; color: white; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .attention-box { margin-top: 10px; padding: 8px; border-radius: 8px; background: #1e1b4b;
+                   border: 1px solid #6366f1; font-size: 10.5px; color: #e0e7ff; line-height: 1.35; }
+  #getInTouchBtn { margin-top: 6px; padding: 6px 10px; border-radius: 8px; border: none;
+                   background: #4f46e5; color: white; font-size: 11px; font-weight: bold; cursor: pointer; }
+  #contactBox { display: none; margin-top: 6px; padding: 6px; border-radius: 6px; background: #0f172a;
+                font-size: 11px; color: #38bdf8; text-align: center; }
+  #contactBox a { color: #22c55e; text-decoration: none; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚗 Car AI - Private & Business Edition</h1>
+  <p id="welcomeLine">Customer & Private PIN Ready · Safe Zero-Cut</p>
+</header>
+
+<div class="net-bar">
+  <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
+  <span id="authBadge">PIN: LOCKED</span>
+  <button id="simBtn" class="btn-small sim-on" onclick="toggleSim()">Sim: ON</button>
+  <button id="roleBtn" class="btn-small" onclick="toggleRole()">Controller</button>
+  <button class="btn-small setup-btn" onclick="openSetup()">⚙️ Setup</button>
+</div>
+
+<div class="status-panel">
+  <div class="stat"><div class="label" id="l-engine">ENGINE</div><div class="value" id="v-engine">OFF</div></div>
+  <div class="stat"><div class="label">DOORS</div><div class="value" id="v-doors">LOCKED</div></div>
+  <div class="stat"><div class="label">AC / CLIMATE</div><div class="value" id="v-ac">OFF</div></div>
+  <div class="stat"><div class="label" id="l-fuel">FUEL</div><div class="value" id="v-fuel">65%</div></div>
+  <div class="stat"><div class="label">BATTERY</div><div class="value" id="v-battery">12.6V</div></div>
+  <div class="stat"><div class="label">FAULT</div><div class="value" id="v-fault">NONE</div></div>
+  <div class="stat"><div class="label" id="l-temp">TEMP</div><div class="value" id="v-temp">35°C</div></div>
+  <div class="stat"><div class="label" id="l-rpm">RPM</div><div class="value" id="v-rpm">0</div></div>
+  <div class="stat"><div class="label">HOOD</div><div class="value" id="v-hood">CLOSED</div></div>
+</div>
+
+<div class="safety-strip">
+  <span>Car: <b id="v-carname">Generic</b></span>
+  <span>Gear: <b id="v-gear">P</b></span>
+  <span>Brake: <b id="v-brake">ON</b></span>
+  <span>Trans: <b id="v-trans">AUTO</b></span>
+  <span>AutoStop: <b id="v-autostop">ON (60s)</b></span>
+  <span>Adapter: <b id="v-bridge">SIMULATOR</b></span>
+</div>
+
+<div id="chat"></div>
+
+<div class="input-bar">
+  <input id="textInput" type="text" placeholder="Say: pin **** / start car / auto stop 10 minutes" autocomplete="off">
+  <button id="sendBtn" class="round-btn">➤</button>
+  <button id="micBtn" class="round-btn">🎤</button>
+</div>
+
+<!-- Setup Modal -->
+<div id="setupModal" class="modal">
+  <div class="modal-box">
+    <h2>⚙️ Customer Setup</h2>
+
+    <label>Your Name (AI will call you this)</label>
+    <input id="setupName" type="text" placeholder="e.g. Musa">
+
+    <label>Private Car Room Key (must match Car Unit / ESP32)</label>
+    <input id="setupRoom" type="text" placeholder="e.g. musa_car_2026">
+    <button class="btn-small" style="margin-top:5px;background:#0284c7;color:#fff;" onclick="genRoom()">Auto Generate Room Key</button>
+
+    <div id="setupFirstPinSection">
+      <label>New Private PIN (4–6 digits)</label>
+      <input id="setupFirstPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter private PIN">
+    </div>
+
+    <div id="setupReturningSection" style="display:none;">
+      <button class="pin-change-btn" id="openPinChangeBtn" onclick="openPinChange()">🔐 Change / Reset PIN</button>
+    </div>
+
+    <div id="setupPinChangeSection" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid #334155;">
+      <label>Current PIN</label>
+      <input id="setupCurrentPin" type="password" placeholder="Enter current PIN">
+
+      <label>New Private PIN</label>
+      <input id="setupNewPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter new private PIN">
+
+      <button id="confirmPinChangeBtn" onclick="confirmPinChange()">Confirm PIN Change</button>
+
+      <div class="attention-box">
+        ⚠️ Forgot your PIN? Only Engr Jo-Blvck Auto Care can reset it for you.
+        <br>
+        <button id="getInTouchBtn" onclick="showContact()">📞 Get In Touch</button>
+        <div id="contactBox">
+          <a href="tel:07035249778">07035249778</a> - Call / WhatsApp:
+          <a href="https://wa.me/2347035249778" target="_blank">07035249778</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="saveSetupBtn" onclick="saveSetup()">Save & Connect</button>
+      <button id="closeSetupBtn" onclick="closeSetup()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const AUTO_STOP_HARD_CAP_SECONDS = 1200; // 20 minutes max
+const GARAGE_KEY = "carai_universal_garage_v1";
+const CFG_KEY = "carai_customer_cfg_v1";
+
+// SHA-256 hashes of Mechanic Master Codes (plain text NOT stored anywhere)
+const MASTER_HASHES = [
+  "3bce34cf57a95e0766d9a6b5b830403f317f1462792c540dbec98895a20d3531",
+  "eb29cee9815cc7c4b4ae720387b9b31e6f984817e0a9cba436d25e7bbdbe2cda"
+];
+
+async function sha256Hex(str) {
+  const buf = new TextEncoder().encode(str);
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+let USER_PIN = "1234";
+let OWNER_NAME = "Boss";
+let ROOM = "pullxz_car_demo1";
+let CMD_TOPIC = "carai/" + ROOM + "/cmd";
+let STATE_TOPIC = "carai/" + ROOM + "/state";
+let OBD_TOPIC = "carai/" + ROOM + "/obd";
+
+let mode = "controller";
+let localSim = true;
+let authPin = null;
+let bridgeSource = "SIMULATOR";
+let client = null;
+let autoStopEnabled = true;
+let autoStopSeconds = 60;
+let autoStopAt = 0;
+let tickTimer = null;
+let auditLog = [];
+let lastHardwarePayload = null;
+
+let profile = {
+  name: "Generic Car", year: 0, powertrain: "PETROL", transmission: "AUTO",
+  neutralSafetySwitch: false, adapter: "SIMULATOR"
+};
+
+const PRESETS = {
+  old: { name: "Old Car (Aftermarket + OBD)", year: 2005, powertrain: "PETROL", transmission: "AUTO", neutralSafetySwitch: false, adapter: "AFTERMARKET_OLD_CAR" },
+  obd: { name: "Generic OBD Read-Only Car", year: 2008, powertrain: "PETROL", transmission: "AUTO", neutralSafetySwitch: false, adapter: "OBD_GENERIC" },
+  modern: { name: "Modern Connected Car", year: 2020, powertrain: "PETROL", transmission: "AUTO", neutralSafetySwitch: false, adapter: "MODERN_CONNECTED" },
+  ev: { name: "Modern Electric Car (EV)", year: 2022, powertrain: "EV", transmission: "AUTO", neutralSafetySwitch: false, adapter: "MODERN_CONNECTED" },
+  hybrid: { name: "Modern Hybrid Car", year: 2021, powertrain: "HYBRID", transmission: "AUTO", neutralSafetySwitch: false, adapter: "MODERN_CONNECTED" },
+  manual: { name: "Manual Old Car", year: 2004, powertrain: "PETROL", transmission: "MANUAL", neutralSafetySwitch: false, adapter: "AFTERMARKET_OLD_CAR" },
+  simulator: { name: "Zero-Naira Simulator", year: 0, powertrain: "PETROL", transmission: "AUTO", neutralSafetySwitch: false, adapter: "SIMULATOR" }
+};
+
+let car = {
+  engine: "OFF", power: "OFF", doors: "LOCKED", ac: "OFF",
+  fuel: 65, battery: 12.6, fault: "NONE", temp: 35, rpm: 0,
+  hood: "CLOSED", brake: "ON", gear: "P", rangeKm: 420, alarm: "ARMED"
+};
+
+const chatEl = document.getElementById("chat");
+const textInput = document.getElementById("textInput");
+const sendBtn = document.getElementById("sendBtn");
+const micBtn = document.getElementById("micBtn");
+const netDot = document.getElementById("netDot");
+const netText = document.getElementById("netText");
+const roleBtn = document.getElementById("roleBtn");
+const simBtn = document.getElementById("simBtn");
+const authBadge = document.getElementById("authBadge");
+
+function maskSensitive(text) {
+  let t = String(text);
+  t = t.replace(/\bpin\s+\S+/gi, "pin ****");
+  t = t.replace(/\bmaster\s+\S+/gi, "master ****");
+  return t;
+}
+
+function getAutoStopLabel() {
+  if (!autoStopEnabled) return "OFF (20m cap)";
+  if (autoStopSeconds >= 60 && autoStopSeconds % 60 === 0) return `ON (${autoStopSeconds / 60}m)`;
+  return `ON (${autoStopSeconds}s)`;
+}
+
+function loadCfg() {
+  try {
+    const raw = localStorage.getItem(CFG_KEY);
+    if (raw) {
+      const c = JSON.parse(raw);
+      if (c.pin) USER_PIN = String(c.pin);
+      if (c.name) OWNER_NAME = c.name;
+      if (c.room) ROOM = c.room;
+    }
+  } catch(e) {}
+  refreshTopics();
+  document.getElementById("welcomeLine").textContent = `Hello ${OWNER_NAME} · Room: ${ROOM}`;
+}
+function refreshTopics() {
+  CMD_TOPIC = "carai/" + ROOM + "/cmd";
+  STATE_TOPIC = "carai/" + ROOM + "/state";
+  OBD_TOPIC = "carai/" + ROOM + "/obd";
+}
+function openSetup() {
+  const hasCfg = !!localStorage.getItem(CFG_KEY);
+  document.getElementById("setupName").value = OWNER_NAME;
+  document.getElementById("setupRoom").value = ROOM;
+  document.getElementById("setupFirstPin").value = "";
+  document.getElementById("setupCurrentPin").value = "";
+  document.getElementById("setupNewPin").value = "";
+  document.getElementById("contactBox").style.display = "none";
+  document.getElementById("setupPinChangeSection").style.display = "none";
+
+  if (hasCfg) {
+    document.getElementById("setupFirstPinSection").style.display = "none";
+    document.getElementById("setupReturningSection").style.display = "block";
+  } else {
+    document.getElementById("setupFirstPinSection").style.display = "block";
+    document.getElementById("setupReturningSection").style.display = "none";
+  }
+  document.getElementById("setupModal").classList.add("show");
+}
+function closeSetup() {
+  document.getElementById("setupModal").classList.remove("show");
+}
+function openPinChange() {
+  document.getElementById("setupReturningSection").style.display = "none";
+  document.getElementById("setupPinChangeSection").style.display = "block";
+  document.getElementById("contactBox").style.display = "none";
+  document.getElementById("setupCurrentPin").focus();
+}
+function showContact() {
+  document.getElementById("contactBox").style.display = "block";
+}
+function genRoom() {
+  const rnd = Math.random().toString(36).slice(2, 8);
+  document.getElementById("setupRoom").value = "car_" + rnd;
+}
+
+async function confirmPinChange() {
+  const cur = document.getElementById("setupCurrentPin").value.trim();
+  const nw = document.getElementById("setupNewPin").value.trim();
+
+  if (!/^\d{4,6}$/.test(nw)) {
+    alert("New Private PIN must be 4 to 6 digits (numbers only).");
+    return;
+  }
+
+  const curHash = await sha256Hex(cur);
+  const allowed = (cur === USER_PIN) || MASTER_HASHES.includes(curHash);
+
+  if (!allowed) {
+    alert("PIN change denied. Incorrect Current PIN.");
+    return;
+  }
+
+  USER_PIN = nw;
+  authPin = null;
+  localStorage.setItem(CFG_KEY, JSON.stringify({ name: OWNER_NAME, pin: USER_PIN, room: ROOM }));
+  updateAuthBadge();
+  document.getElementById("setupCurrentPin").value = "";
+  document.getElementById("setupNewPin").value = "";
+  document.getElementById("setupPinChangeSection").style.display = "none";
+  alert("Private PIN updated successfully.");
+  addMsg("Private PIN updated successfully. Enter your new private PIN to authorize.", "ai");
+}
+
+function saveSetup() {
+  const hasCfg = !!localStorage.getItem(CFG_KEY);
+  const n = document.getElementById("setupName").value.trim() || "Boss";
+  const r = document.getElementById("setupRoom").value.trim() || ROOM;
+
+  if (r.length < 4) {
+    alert("Room key must be at least 4 characters.");
+    return;
+  }
+
+  if (!hasCfg) {
+    const firstPin = document.getElementById("setupFirstPin").value.trim();
+    if (!/^\d{4,6}$/.test(firstPin)) {
+      alert("Please enter a New Private PIN (4 to 6 digits).");
+      return;
+    }
+    USER_PIN = firstPin;
+    authPin = null;
+  }
+
+  OWNER_NAME = n;
+  ROOM = r;
+  localStorage.setItem(CFG_KEY, JSON.stringify({ name: OWNER_NAME, pin: USER_PIN, room: ROOM }));
+  refreshTopics();
+  document.getElementById("welcomeLine").textContent = `Hello ${OWNER_NAME} · Room: ${ROOM}`;
+  closeSetup();
+  updateAuthBadge();
+  reconnectMQTT();
+  const savedMsg = `Setup saved! Hello ${OWNER_NAME}. Enter your private PIN to authorize.`;
+  addMsg(savedMsg, "ai");
+  speak(savedMsg);
+}
+
+function loadGarage() {
+  try { const raw = localStorage.getItem(GARAGE_KEY); return raw ? JSON.parse(raw) : {}; } catch(e) { return {}; }
+}
+function saveGarage(g) {
+  try { localStorage.setItem(GARAGE_KEY, JSON.stringify(g)); } catch(e) {}
+}
+function logEvent(e) {
+  const t = new Date().toLocaleTimeString();
+  auditLog.unshift(t + " - " + e);
+  if (auditLog.length > 12) auditLog.pop();
+}
+function updateAuthBadge() {
+  if (mode === "car" || authPin === USER_PIN) {
+    authBadge.textContent = "PIN: OK ✅"; authBadge.className = "ok";
+  } else {
+    authBadge.textContent = "PIN: LOCKED"; authBadge.className = "";
+  }
+}
+function setNet(state, text) {
+  netDot.className = "dot " + state; netText.textContent = text;
+}
+function updateUI() {
+  const isEV = profile.powertrain === "EV";
+  document.getElementById("l-engine").textContent = isEV ? "POWER" : "ENGINE";
+  document.getElementById("l-fuel").textContent = isEV ? "BATTERY %" : "FUEL";
+  document.getElementById("l-temp").textContent = isEV ? "PACK °C" : "TEMP";
+  document.getElementById("l-rpm").textContent = isEV ? "RANGE km" : "RPM";
+
+  const engVal = isEV ? (car.power || car.engine) : car.engine;
+  setVal("v-engine", engVal, engVal === "ON" ? "on" : "off");
+  setVal("v-doors", car.doors, car.doors === "LOCKED" ? "locked" : "unlocked");
+  setVal("v-ac", car.ac, car.ac === "ON" ? "on" : "off");
+  setVal("v-fault", car.fault, car.fault === "NONE" ? "on" : "warn");
+  setVal("v-hood", car.hood, car.hood === "CLOSED" ? "on" : "off");
+
+  document.getElementById("v-fuel").textContent = Math.round(car.fuel) + "%";
+  document.getElementById("v-battery").textContent = car.battery.toFixed(1) + "V";
+  document.getElementById("v-temp").textContent = Math.round(car.temp) + "°C";
+  document.getElementById("v-rpm").textContent = isEV ? (Math.round(car.rangeKm) + " km") : Math.round(car.rpm);
+
+  document.getElementById("v-carname").textContent = profile.name;
+  document.getElementById("v-gear").textContent = car.gear;
+  document.getElementById("v-brake").textContent = car.brake;
+  document.getElementById("v-trans").textContent = profile.transmission;
+  document.getElementById("v-autostop").textContent = getAutoStopLabel();
+  document.getElementById("v-bridge").textContent = profile.adapter;
+  updateAuthBadge();
+}
+function setVal(id, text, cls) {
+  const el = document.getElementById(id); el.textContent = text; el.className = "value " + cls;
+}
+function addMsg(text, who) {
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = maskSensitive(text);
+  chatEl.appendChild(div); chatEl.scrollTop = chatEl.scrollHeight;
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  const safe = maskSensitive(text).replace(/\*/g, " hidden ");
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(safe); u.rate = 1; u.pitch = 1;
+  window.speechSynthesis.speak(u);
+}
+function aiReply(text) { addMsg(text, "ai"); speak(text); }
+
+function applyPreset(key) {
+  if (!PRESETS[key]) return "Unknown preset. Use: old, obd, modern, ev, hybrid, manual, simulator.";
+  profile = Object.assign({}, PRESETS[key]);
+  car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.gear = "P"; car.brake = "ON"; car.hood = "CLOSED";
+  car.doors = "LOCKED"; car.rpm = 0; autoStopAt = 0;
+  bridgeSource = (profile.adapter === "OBD_GENERIC") ? "OBD_BRIDGE" : "SIMULATOR";
+  logEvent("Preset loaded: " + key);
+  updateUI();
+  return `Preset loaded: ${profile.name}. Powertrain ${profile.powertrain}, Transmission ${profile.transmission}, Adapter ${profile.adapter}.`;
+}
+
+function buildHardwarePayload(action) {
+  const base = {
+    timestamp: new Date().toISOString(),
+    profile: profile,
+    action: action,
+    safetySnapshot: {
+      gear: car.gear, brake: car.brake, hood: car.hood, doors: car.doors,
+      fuelOrBattery: car.fuel, fault: car.fault,
+      autoStopEnabled: autoStopEnabled, autoStopSeconds: autoStopEnabled ? autoStopSeconds : AUTO_STOP_HARD_CAP_SECONDS
+    }
+  };
+  if (profile.adapter === "AFTERMARKET_OLD_CAR") {
+    base.interface = "DRY_CONTACT_RELAY_MODULE";
+    base.relayMap = { start: action==="START_ENGINE", stop: action==="STOP_ENGINE", lock: action==="LOCK", unlock: action==="UNLOCK", acOn: action==="AC_ON", acOff: action==="AC_OFF" };
+  } else if (profile.adapter === "MODERN_CONNECTED") {
+    base.interface = "OEM_CONNECTED_API_OR_CAN";
+    base.oemCommand = { endpoint: "https://oem-connected-api.example/vehicle/command", authRequired: "OWNER_OAUTH_TOKEN_OR_BLUETOOTH_CAN_BRIDGE", command: action };
+  } else if (profile.adapter === "OBD_GENERIC") {
+    base.interface = "ELM327_OR_ESP32_OBD";
+    base.note = "OBD-II is read-only for telemetry; control requires separate safe actuator.";
+  } else {
+    base.interface = "LOCAL_SIMULATOR";
+  }
+  lastHardwarePayload = base;
+  return base;
+}
+
+function handleConversation(cmd) {
+  if (/^(hi|hello|hey|good morning|good afternoon|good evening)\b/.test(cmd)) {
+    return `Hello ${OWNER_NAME}! I am your Car AI. What would you like me to do with your car?`;
+  }
+  if (cmd.includes("thank")) return `You are welcome, ${OWNER_NAME}. Always happy to help you.`;
+  if (cmd.includes("who are you") || cmd.includes("your name")) return `I am Car AI, built for ${OWNER_NAME}. I control and monitor your car safely.`;
+  if (cmd.includes("my name") || cmd.includes("who am i")) return `You are ${OWNER_NAME}.`;
+  if (cmd.includes("how are you")) return `I am working fine, ${OWNER_NAME}. Ready to help with your car.`;
+  return null;
+}
+
+function processCarCommand(raw, pin) {
+  const cmd = raw.toLowerCase().trim();
+
+  const chatReply = handleConversation(cmd);
+  if (chatReply) return chatReply;
+
+  if (pin !== USER_PIN) {
+    logEvent("BLOCKED (No/Wrong PIN)");
+    return `Security alert, ${OWNER_NAME}: PIN required or incorrect. Say 'pin' followed by your private PIN first.`;
+  }
+
+  // ---- Auto-stop configuration ----
+  if (cmd.includes("auto stop off") || cmd.includes("cancel auto stop") || cmd.includes("disable auto stop") || cmd.includes("keep engine running") || cmd.includes("service mode")) {
+    autoStopEnabled = false;
+    if (car.engine === "ON" || car.power === "ON") autoStopAt = Date.now() + AUTO_STOP_HARD_CAP_SECONDS * 1000;
+    logEvent("Auto-stop OFF (service mode)");
+    updateUI();
+    return "Auto-stop is now OFF (service mode). Hard safety cap set to 20 minutes max. Say 'auto stop on' to restore 60s safety timer.";
+  }
+  if (cmd.includes("auto stop on") || cmd.includes("reset auto stop")) {
+    autoStopEnabled = true;
+    autoStopSeconds = 60;
+    if (car.engine === "ON" || car.power === "ON") autoStopAt = Date.now() + 60000;
+    logEvent("Auto-stop ON (60s)");
+    updateUI();
+    return "Auto-stop restored ON (60 seconds).";
+  }
+  const asMatch = cmd.match(/auto\s*stop\s*(\d+)\s*(minutes?|mins?|m|seconds?|secs?|s)?/i) ||
+                  cmd.match(/stop\s*after\s*(\d+)\s*(minutes?|mins?|m|seconds?|secs?|s)?/i);
+  if (asMatch) {
+    const num = parseInt(asMatch[1], 10);
+    const unit = (asMatch[2] || "m").toLowerCase();
+    let secs = unit.startsWith("s") ? num : num * 60;
+    let cappedNote = "";
+    if (secs > AUTO_STOP_HARD_CAP_SECONDS) {
+      secs = AUTO_STOP_HARD_CAP_SECONDS;
+      cappedNote = " (Capped at 20 minutes max safety limit.)";
+    }
+    if (secs < 10) secs = 10;
+    autoStopEnabled = true;
+    autoStopSeconds = secs;
+    if (car.engine === "ON" || car.power === "ON") autoStopAt = Date.now() + secs * 1000;
+    logEvent("Auto-stop set: " + secs + "s");
+    updateUI();
+    const label = secs >= 60 ? (secs / 60) + " minutes" : secs + " seconds";
+    return `Auto-stop set to ${label}.${cappedNote}`;
+  }
+
+  // ---- Presets / Garage ----
+  if (cmd.includes("preset old")) return applyPreset("old");
+  if (cmd.includes("preset obd")) return applyPreset("obd");
+  if (cmd.includes("preset modern")) return applyPreset("modern");
+  if (cmd.includes("preset ev")) return applyPreset("ev");
+  if (cmd.includes("preset hybrid")) return applyPreset("hybrid");
+  if (cmd.includes("preset manual")) return applyPreset("manual");
+  if (cmd.includes("preset simulator") || cmd.includes("preset sim")) return applyPreset("simulator");
+
+  if (cmd.includes("list cars") || cmd.includes("garage list") || cmd.includes("my cars")) {
+    const g = loadGarage();
+    const keys = Object.keys(g);
+    if (!keys.length) return "Garage is empty. Save a car with: save car [name] [year] [petrol/ev/hybrid] [auto/manual] [sim/obd/aftermarket/modern]";
+    return "Saved cars: " + keys.map(k => `${k} (${g[k].year} ${g[k].powertrain} ${g[k].transmission} ${g[k].adapter})`).join(" | ");
+  }
+  if (cmd.startsWith("save car ")) {
+    const parts = raw.trim().split(/\s+/);
+    if (parts.length < 7) return "Format: save car [name] [year] [petrol/ev/hybrid] [auto/manual] [sim/obd/aftermarket/modern]";
+    const name = parts[2], year = parseInt(parts[3], 10) || 0;
+    const pt = parts[4].toLowerCase(), tr = parts[5].toLowerCase(), ad = parts[6].toLowerCase();
+    const powertrain = pt.includes("ev") ? "EV" : (pt.includes("hyb") ? "HYBRID" : "PETROL");
+    const transmission = tr.includes("man") ? "MANUAL" : "AUTO";
+    let adapter = "SIMULATOR";
+    if (ad.includes("obd")) adapter = "OBD_GENERIC";
+    else if (ad.includes("after") || ad.includes("old")) adapter = "AFTERMARKET_OLD_CAR";
+    else if (ad.includes("mod") || ad.includes("new") || ad.includes("oem")) adapter = "MODERN_CONNECTED";
+    const g = loadGarage();
+    g[name] = { name, year, powertrain, transmission, neutralSafetySwitch: false, adapter };
+    saveGarage(g);
+    logEvent("Saved car: " + name);
+    return `Car saved in garage: ${name} (${year}, ${powertrain}, ${transmission}, ${adapter}). Say 'load car ${name}' to use it anytime.`;
+  }
+  if (cmd.startsWith("load car ")) {
+    const name = raw.trim().slice(9).trim();
+    const g = loadGarage();
+    const foundKey = Object.keys(g).find(k => k.toLowerCase() === name.toLowerCase());
+    if (!foundKey) return "Car not found in garage. Say 'list cars'.";
+    profile = Object.assign({}, g[foundKey]);
+    car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.gear = "P"; car.brake = "ON"; car.hood = "CLOSED";
+    car.doors = "LOCKED"; car.rpm = 0; autoStopAt = 0;
+    bridgeSource = (profile.adapter === "OBD_GENERIC") ? "OBD_BRIDGE" : "SIMULATOR";
+    logEvent("Loaded car: " + foundKey);
+    updateUI();
+    return `Loaded car: ${profile.name} (${profile.year}, ${profile.powertrain}, ${profile.transmission}, ${profile.adapter}).`;
+  }
+  if (cmd.startsWith("delete car ")) {
+    const name = raw.trim().slice(11).trim();
+    const g = loadGarage();
+    const foundKey = Object.keys(g).find(k => k.toLowerCase() === name.toLowerCase());
+    if (!foundKey) return "Car not found.";
+    delete g[foundKey]; saveGarage(g);
+    return "Deleted " + foundKey + " from garage.";
+  }
+
+  // ---- Adapter / profile config ----
+  if (cmd.includes("profile list") || cmd.includes("adapters") || cmd.includes("modes")) {
+    return "Adapters: SIMULATOR, OBD_GENERIC, AFTERMARKET_OLD_CAR, MODERN_CONNECTED. Presets: 'preset old', 'preset modern', 'preset ev', 'preset manual'. Garage: 'list cars', 'save car ...', 'load car ...'. Customer config: tap Setup button.";
+  }
+  if (cmd.startsWith("adapter ") || cmd.includes("use adapter")) {
+    const val = cmd.replace("use adapter", "").replace("adapter", "").trim().toUpperCase();
+    if (val.includes("SIM") || val === "") { profile.adapter = "SIMULATOR"; bridgeSource = "SIMULATOR"; }
+    else if (val.includes("OBD")) { profile.adapter = "OBD_GENERIC"; bridgeSource = "OBD_BRIDGE"; }
+    else if (val.includes("AFTER") || val.includes("OLD")) { profile.adapter = "AFTERMARKET_OLD_CAR"; }
+    else if (val.includes("MOD") || val.includes("OEM") || val.includes("NEW")) { profile.adapter = "MODERN_CONNECTED"; }
+    else return "Unknown adapter. Use: simulator, obd, aftermarket, modern.";
+    logEvent("Adapter set to " + profile.adapter);
+    updateUI();
+    return "Adapter set to " + profile.adapter + ".";
+  }
+  if (cmd.includes("powertrain")) {
+    if (cmd.includes("ev") || cmd.includes("electric")) { profile.powertrain = "EV"; if (profile.adapter === "SIMULATOR") profile.adapter = "MODERN_CONNECTED"; }
+    else if (cmd.includes("hybrid")) profile.powertrain = "HYBRID";
+    else profile.powertrain = "PETROL";
+    updateUI(); return "Powertrain set to " + profile.powertrain + ".";
+  }
+  if (cmd.includes("transmission")) {
+    if (cmd.includes("manual") || cmd.includes("stick")) { profile.transmission = "MANUAL"; updateUI(); return "Transmission set to MANUAL. Remote start blocked unless neutral switch is ON."; }
+    else { profile.transmission = "AUTO"; updateUI(); return "Transmission set to AUTO."; }
+  }
+  if (cmd.includes("neutral switch on")) { profile.neutralSafetySwitch = true; return "Neutral safety switch marked as installed (demo flag)."; }
+  if (cmd.includes("neutral switch off")) { profile.neutralSafetySwitch = false; return "Neutral safety switch marked as NOT installed."; }
+  if (cmd.startsWith("car info")) { profile.name = raw.slice(8).trim() || "Custom Car"; updateUI(); return "Vehicle profile renamed to: " + profile.name; }
+  if (cmd.includes("payload") || cmd.includes("bridge preview") || cmd.includes("hardware json")) {
+    const p = lastHardwarePayload || buildHardwarePayload("STATUS_CHECK");
+    return "Last hardware bridge payload: " + JSON.stringify(p);
+  }
+
+  // ---- Standard Car Commands ----
+  if (cmd.includes("report") || cmd.includes("summary") || cmd.includes("about project")) {
+    return `Universal Car AI for ${OWNER_NAME}: Car ${profile.name} (${profile.year}), Powertrain ${profile.powertrain}, Transmission ${profile.transmission}, Adapter ${profile.adapter}. Private Room ${ROOM}. AutoStop ${getAutoStopLabel()}. Safety: PIN, gear/brake/hood/fuel checks. No wires cut.`;
+  }
+  if (cmd.includes("bridge status") || cmd === "bridge") {
+    return `Bridge/Adapter: ${profile.adapter}. OBD read-only telemetry ready; control via safe aftermarket module or modern connected API.`;
+  }
+  if (cmd.includes("audit") || cmd.includes("log")) {
+    if (!auditLog.length) return "Audit log is empty.";
+    return "Last events: " + auditLog.slice(0, 5).join(" | ");
+  }
+  if (cmd.includes("emergency") || cmd.includes("e stop")) {
+    logEvent("EMERGENCY STOP");
+    car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.doors = "LOCKED";
+    car.battery = 12.6; car.rpm = 0; car.temp = 35; car.brake = "ON"; car.gear = "P";
+    autoStopAt = 0; autoStopEnabled = true; autoStopSeconds = 60;
+    buildHardwarePayload("EMERGENCY_STOP"); updateUI();
+    return `EMERGENCY STOP activated, ${OWNER_NAME}. Engine/Power OFF, AC OFF, doors LOCKED, parking brake ON, gear P. Auto-stop reset to 60s.`;
+  }
+  if (cmd.includes("open hood") || cmd.includes("open bonnet")) {
+    if (car.engine === "ON" || car.power === "ON") return "Safety: Stop engine/power before opening hood.";
+    car.hood = "OPEN"; logEvent("Hood OPEN"); updateUI(); return "Hood OPEN (demo). Remote start blocked.";
+  }
+  if (cmd.includes("close hood") || cmd.includes("close bonnet")) {
+    car.hood = "CLOSED"; logEvent("Hood CLOSED"); updateUI(); return "Hood CLOSED. Remote start allowed.";
+  }
+  if (cmd.includes("release brake") || cmd.includes("brake off")) { car.brake = "OFF"; updateUI(); return "Parking brake released."; }
+  if (cmd.includes("apply brake") || cmd.includes("brake on")) { car.brake = "ON"; updateUI(); return "Parking brake applied."; }
+  if (cmd.includes("gear park") || cmd === "park" || cmd.includes("set park")) { car.gear = "P"; updateUI(); return "Gear set to P (Park)."; }
+  if (cmd.includes("gear drive") || cmd.includes("set drive") || cmd.includes("gear d")) {
+    if (car.engine === "ON" || car.power === "ON") return "Safety: Cannot set Drive while engine/power ON in demo.";
+    car.gear = "D"; updateUI(); return "Gear set to D (Drive).";
+  }
+  if (cmd.includes("gear neutral") || cmd.includes("set neutral")) { car.gear = "N"; updateUI(); return "Gear set to N (Neutral)."; }
+  if (cmd.includes("arm alarm")) { car.alarm = "ARMED"; updateUI(); return "Alarm ARMED."; }
+  if (cmd.includes("disarm alarm")) { car.alarm = "DISARMED"; updateUI(); return "Alarm DISARMED."; }
+
+  // Start
+  if ((cmd.includes("start") && (cmd.includes("car") || cmd.includes("engine") || cmd.includes("power"))) || cmd === "start") {
+    if (profile.transmission === "MANUAL" && !profile.neutralSafetySwitch) {
+      logEvent("BLOCKED manual remote start: no neutral switch");
+      return "Safety: Manual transmission car detected and no neutral safety switch. Remote start blocked.";
+    }
+    if (car.gear !== "P" && car.gear !== "N") return "Safety: Gear must be in Park or Neutral. Current gear: " + car.gear;
+    if (car.fuel < 5) return "Safety: Fuel/Battery critically low. Cannot start.";
+    if (car.hood !== "CLOSED") return "Safety: Hood is OPEN. Remote start blocked.";
+    if (car.brake !== "ON") return "Safety: Parking brake must be ON for remote start.";
+    if (car.engine === "ON" || car.power === "ON") return "Engine/Power already ON.";
+
+    car.engine = "ON"; car.power = "ON";
+    if (profile.powertrain !== "EV") { car.battery = 14.1; car.rpm = 850; car.temp = 45; } else { car.battery = 13.8; }
+    car.alarm = "DISARMED";
+
+    if (autoStopEnabled) autoStopAt = Date.now() + autoStopSeconds * 1000;
+    else autoStopAt = Date.now() + AUTO_STOP_HARD_CAP_SECONDS * 1000;
+
+    buildHardwarePayload("START_ENGINE");
+    logEvent("Engine/Power STARTED"); updateUI();
+    if (autoStopEnabled) {
+      const label = autoStopSeconds >= 60 ? (autoStopSeconds / 60) + " minutes" : autoStopSeconds + " seconds";
+      return `Engine/Power started, ${OWNER_NAME}. Auto-stop in ${label}. Adapter: ${profile.adapter}.`;
+    } else {
+      return `Engine/Power started, ${OWNER_NAME}. Auto-stop is OFF (service mode). Hard safety cap in 20 minutes max.`;
+    }
+  }
+  // Stop
+  if ((cmd.includes("stop") && (cmd.includes("car") || cmd.includes("engine") || cmd.includes("power"))) || cmd === "stop") {
+    if (car.engine === "OFF" && car.power === "OFF") return "Engine/Power is already OFF.";
+    car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.battery = 12.6; car.rpm = 0; car.temp = 40; autoStopAt = 0;
+    buildHardwarePayload("STOP_ENGINE"); logEvent("Engine/Power STOPPED"); updateUI();
+    return "Engine/Power stopped and AC/Climate is off.";
+  }
+  if (cmd.includes("lock") && !cmd.includes("unlock")) {
+    if (car.engine === "ON" || car.power === "ON") return "Please stop the engine/power before locking the doors.";
+    car.doors = "LOCKED"; car.alarm = "ARMED"; buildHardwarePayload("LOCK"); logEvent("Doors LOCKED"); updateUI(); return "Doors locked and alarm armed.";
+  }
+  if (cmd.includes("unlock")) {
+    car.doors = "UNLOCKED"; car.alarm = "DISARMED"; buildHardwarePayload("UNLOCK"); logEvent("Doors UNLOCKED"); updateUI(); return "Doors unlocked and alarm disarmed.";
+  }
+  if (cmd.includes("ac") || cmd.includes("air") || cmd.includes("climate") || cmd.includes("cooling")) {
+    if (cmd.includes("off") || cmd.includes("stop")) {
+      if (car.ac === "OFF") return "AC/Climate is already off.";
+      car.ac = "OFF"; buildHardwarePayload("AC_OFF"); updateUI(); return "AC/Climate turned off.";
+    } else {
+      if (car.engine === "OFF" && car.power === "OFF") return "Please start the engine/power before turning on AC/Climate.";
+      if (car.ac === "ON") return "AC/Climate is already on.";
+      car.ac = "ON"; buildHardwarePayload("AC_ON"); updateUI(); return "AC/Climate turned on.";
+    }
+  }
+  if (cmd.includes("simulate fault") || cmd.includes("inject fault")) {
+    car.fault = (profile.powertrain === "EV") ? "BMS FAULT (DEMO)" : "CHECK ENGINE (DEMO)";
+    updateUI(); return "Demo fault injected: " + car.fault;
+  }
+  if (cmd.includes("clear fault") || cmd.includes("reset fault")) { car.fault = "NONE"; updateUI(); return "Fault cleared. Vehicle is healthy."; }
+  if (cmd.includes("status") || cmd.includes("everything") || cmd.includes("all")) {
+    updateUI();
+    return `Status [${profile.name} | ${profile.powertrain} | ${profile.transmission} | ${profile.adapter} | AutoStop: ${getAutoStopLabel()}]: Power/Engine ${profile.powertrain==="EV"?car.power:car.engine}, Gear ${car.gear}, RPM ${Math.round(car.rpm)}, Temp ${Math.round(car.temp)}C, Doors ${car.doors}, AC ${car.ac}, Hood ${car.hood}, Brake ${car.brake}, Fuel/Batt ${Math.round(car.fuel)}%, 12V ${car.battery.toFixed(1)}V, Fault ${car.fault}.`;
+  }
+  if (cmd.includes("fuel") || cmd.includes("petrol") || cmd.includes("gas")) return `Fuel/Energy is ${Math.round(car.fuel)} percent.`;
+  if (cmd.includes("battery")) return `Battery is ${car.battery.toFixed(1)} volts.`;
+  if (cmd.includes("temp") || cmd.includes("temperature")) return `Temperature is ${Math.round(car.temp)} degrees Celsius.`;
+  if (cmd.includes("fault") || cmd.includes("error") || cmd.includes("problem")) {
+    return car.fault === "NONE" ? "No faults detected. Vehicle is healthy." : `Fault: ${car.fault}`;
+  }
+  if (cmd.includes("help") || cmd.includes("what can")) {
+    return `I can help you, ${OWNER_NAME}, with: presets (old/modern/ev/manual), garage (save/load/list cars), unlock/lock doors, start/stop car, auto stop 10 minutes, cancel auto stop, AC on/off, fuel, battery, temp, fault, emergency stop, status, payload, audit.`;
+  }
+
+  return `Sorry ${OWNER_NAME}, that is beyond my ability. I am a Car AI and I can only control or check your car. Try saying: start car, stop car, auto stop 10 minutes, unlock doors, lock doors, turn on AC, status, fuel, battery, or fault.`;
+}
+
+function publishState(replyText) {
+  if (!client || !client.connected) return;
+  client.publish(STATE_TOPIC, JSON.stringify({
+    car: car, profile: profile, reply: replyText || null,
+    autoStopAt: autoStopAt, autoStopEnabled: autoStopEnabled, autoStopSeconds: autoStopSeconds
+  }));
+}
+function toggleSim() {
+  localSim = !localSim;
+  simBtn.textContent = localSim ? "Sim: ON" : "Sim: OFF";
+  simBtn.className = "btn-small " + (localSim ? "sim-on" : "");
+  addMsg(localSim ? "Single-phone Simulator ON." : "Single-phone Simulator OFF.", "ai");
+}
+function toggleRole() {
+  mode = (mode === "controller") ? "car" : "controller";
+  if (mode === "car") {
+    roleBtn.textContent = "CAR UNIT 🚙"; roleBtn.classList.add("car-mode");
+    addMsg("CAR UNIT mode active.", "ai"); publishState(null);
+  } else {
+    roleBtn.textContent = "Controller"; roleBtn.classList.remove("car-mode");
+    addMsg("CONTROLLER mode active.", "ai");
+  }
+  updateAuthBadge();
+}
+function reconnectMQTT() {
+  if (client) { try { client.end(true); } catch(e) {} }
+  connectMQTT();
+}
+function connectMQTT() {
+  setNet("connecting", "Connecting...");
+  client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", {
+    clientId: "carai_" + Math.random().toString(16).slice(2, 10),
+    keepalive: 30, reconnectPeriod: 3000, connectTimeout: 10000
+  });
+  client.on("connect", () => {
+    setNet("online", "Connected 🌐");
+    client.subscribe([CMD_TOPIC, STATE_TOPIC, OBD_TOPIC]);
+    if (mode === "car") publishState(null);
+  });
+  client.on("reconnect", () => setNet("connecting", "Reconnecting..."));
+  client.on("offline", () => setNet("offline", "Offline"));
+  client.on("error", (err) => setNet("offline", "Error: " + err.message));
+
+  client.on("message", (topic, payload) => {
+    let data;
+    try { data = JSON.parse(payload.toString()); } catch(e) { return; }
+
+    if (topic === CMD_TOPIC && mode === "car") {
+      const reply = processCarCommand(data.cmd, data.pin);
+      publishState(reply);
+    }
+    if (topic === STATE_TOPIC && mode === "controller" && !localSim) {
+      if (data.car) { car = data.car; updateUI(); }
+      if (data.profile) { profile = data.profile; updateUI(); }
+      if (typeof data.autoStopEnabled === "boolean") autoStopEnabled = data.autoStopEnabled;
+      if (typeof data.autoStopSeconds === "number") autoStopSeconds = data.autoStopSeconds;
+      if (typeof data.autoStopAt === "number") autoStopAt = data.autoStopAt;
+      updateUI();
+      if (data.reply) { addMsg(data.reply, "ai"); speak(data.reply); }
+    }
+    if (topic === OBD_TOPIC) {
+      bridgeSource = "OBD_BRIDGE";
+      if (profile.adapter === "SIMULATOR") profile.adapter = "OBD_GENERIC";
+      if (typeof data.fuel === "number") car.fuel = data.fuel;
+      if (typeof data.battery === "number") car.battery = data.battery;
+      if (typeof data.temp === "number") car.temp = data.temp;
+      if (typeof data.rpm === "number") {
+        car.rpm = data.rpm;
+        if (data.rpm > 0 && car.engine === "OFF") { car.engine = "ON"; car.power = "ON"; car.ac = "OFF"; }
+        else if (data.rpm === 0 && car.engine === "ON") { car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; }
+      }
+      if (data.fault) car.fault = data.fault;
+      logEvent("OBD telemetry received: RPM " + Math.round(car.rpm));
+      updateUI();
+    }
+  });
+}
+async function sendCommand(raw) {
+  const text = raw.trim();
+  if (!text) return;
+  const display = maskSensitive(text);
+  addMsg(display, "user");
+
+  const pinMatch = text.toLowerCase().match(/^pin\s+(\S+)/);
+  if (pinMatch) {
+    if (pinMatch[1] === USER_PIN) {
+      authPin = USER_PIN; updateAuthBadge();
+      const okText = `PIN accepted, ${OWNER_NAME}. Controller authorized.`;
+      addMsg(okText, "ai"); speak(okText); logEvent("PIN accepted");
+    } else {
+      authPin = null; updateAuthBadge();
+      const badText = "Wrong PIN. Access denied.";
+      addMsg(badText, "ai"); speak(badText); logEvent("Wrong PIN attempt");
+    }
+    return;
+  }
+
+  const masterMatch = text.toLowerCase().match(/^master\s+(\S+)/);
+  if (masterMatch) {
+    const codeInput = text.split(/\s+/)[1] || "";
+    const codeHash = await sha256Hex(codeInput);
+    if (MASTER_HASHES.includes(codeHash)) {
+      authPin = USER_PIN; updateAuthBadge();
+      const okText = "Mechanic master code accepted. Controller authorized.";
+      addMsg(okText, "ai"); speak(okText); logEvent("Master code accepted");
+    } else {
+      authPin = null; updateAuthBadge();
+      const badText = "Wrong master code. Access denied.";
+      addMsg(badText, "ai"); speak(badText); logEvent("Wrong master code attempt");
+    }
+    return;
+  }
+
+  if (mode === "car") {
+    const reply = processCarCommand(text, USER_PIN);
+    publishState(reply); addMsg("(Car Unit): " + reply, "ai"); return;
+  }
+  if (localSim) {
+    const reply = processCarCommand(text, authPin);
+    updateUI(); addMsg(reply, "ai"); speak(reply); publishState(null); return;
+  }
+  if (!client || !client.connected) { aiReply("Not connected yet. Wait for Connected 🌐 or turn Sim ON."); return; }
+  client.publish(CMD_TOPIC, JSON.stringify({ cmd: text, pin: authPin }));
+}
+function startTelemetryLoop() {
+  if (tickTimer) clearInterval(tickTimer);
+  tickTimer = setInterval(() => {
+    const isCarUnit = (mode === "car") || (mode === "controller" && localSim);
+    if (!isCarUnit) return;
+
+    if (bridgeSource === "OBD_BRIDGE" && profile.adapter === "OBD_GENERIC") {
+      if (autoStopAt && Date.now() >= autoStopAt) {
+        car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.battery = 12.6; car.rpm = 0; autoStopAt = 0;
+        updateUI();
+        const msg = autoStopEnabled ? "Safety auto-stop: Engine stopped after timeout." : "Safety hard cap (20 minutes max) reached: Engine stopped.";
+        logEvent("Auto-stop reached"); addMsg(msg, "ai"); speak(msg); publishState(null);
+      }
+      return;
+    }
+
+    if (car.engine === "ON" || car.power === "ON") {
+      car.fuel = Math.max(0, car.fuel - 1);
+      if (car.ac === "ON") car.fuel = Math.max(0, car.fuel - 1);
+      if (profile.powertrain !== "EV") { car.temp = Math.min(90, car.temp + 3); car.rpm = car.ac === "ON" ? 950 : 850; }
+      else { car.rangeKm = Math.max(0, car.rangeKm - 2); }
+      if (car.fuel <= 15 && car.fault === "NONE") car.fault = "LOW FUEL";
+    } else { car.rpm = 0; car.temp = Math.max(35, car.temp - 2); }
+
+    if (autoStopAt && Date.now() >= autoStopAt) {
+      car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.battery = 12.6; car.rpm = 0; autoStopAt = 0;
+      updateUI();
+      const msg = autoStopEnabled ? "Safety auto-stop: Engine stopped after timeout." : "Safety hard cap (20 minutes max) reached: Engine stopped.";
+      logEvent("Auto-stop reached");
+      if (mode === "car") publishState(msg);
+      else if (localSim) { addMsg(msg, "ai"); speak(msg); publishState(null); }
+      return;
+    }
+    updateUI();
+    if (mode === "car" || localSim) publishState(null);
+  }, 5000);
+}
+function sendText() {
+  const text = textInput.value.trim();
+  if (!text) return;
+  textInput.value = ""; sendCommand(text);
+}
+sendBtn.addEventListener("click", sendText);
+textInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null, isRecording = false;
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-US"; recognition.continuous = false; recognition.interimResults = false;
+  recognition.onstart = () => { isRecording = true; micBtn.classList.add("recording"); addMsg("🎤 Listening...", "ai"); };
+  recognition.onresult = (event) => sendCommand(event.results[0][0].transcript);
+  recognition.onerror = (event) => { isRecording = false; micBtn.classList.remove("recording"); aiReply("Voice error: " + event.error); };
+  recognition.onend = () => { isRecording = false; micBtn.classList.remove("recording"); };
+}
+micBtn.addEventListener("click", () => {
+  if (!recognition) { aiReply("Voice input not supported on this browser. Use Chrome."); return; }
+  if (isRecording) recognition.stop();
+  else { window.speechSynthesis.cancel(); try { recognition.start(); } catch(e){} }
+});
+
+loadCfg();
+updateUI();
+connectMQTT();
+startTelemetryLoop();
+addMsg(`Hello ${OWNER_NAME}! I am your Car AI. Tap ⚙️ Setup to configure Name, Room Key, or Private PIN. Then enter your private PIN to authorize.`, "ai");
+</script>
+</body>
+</html>
