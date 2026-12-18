@@ -20,8 +20,8 @@
 
 // ---------- BACKEND SECRETS (Do NOT display on website or Serial) ----------
 String USER_PIN = "1234";                 // Default; saved in NVS after change/reset
-const char* MASTER_CODE_1 = "Hirshorlar1@"; // BACKEND ONLY
-const char* MASTER_CODE_2 = "Jo-Blvck01";   // BACKEND ONLY
+const char* MASTER_CODE_1 = "CHANGE_ME_SECRET_1"; // BACKEND ONLY
+const char* MASTER_CODE_2 = "CHANGE_ME_SECRET_2";   // BACKEND ONLY
 
 // ---------- MQTT SETTINGS ----------
 const char* MQTT_HOST = "broker.hivemq.com";
