@@ -94,12 +94,21 @@
   .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
   .modal-actions button { flex: 1; padding: 9px; border-radius: 8px; border: none; font-size: 12px; font-weight: bold; cursor: pointer; }
   .btn-green { background: #16a34a; color: white; } .btn-gray { background: #475569; color: white; }
+
+.top-bar,.foot-strip {cursor:pointer;min-height:32px}
+.pin-center {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;width:min(90%,360px);min-height:78px;padding:12px;border:2px solid #7dd3fc;border-radius:16px;background:#0369a1;color:white;font-size:clamp(20px,5vw,30px);font-weight:800;box-shadow:0 4px 18px #0009;cursor:pointer}
+.pin-center small {display:block;font-size:16px;margin-top:5px}
+.pin-center[hidden] {display:none}
+#pinModal {touch-action:manipulation}
+#pinModal input {font-size:24px;text-align:center;min-height:48px}
+#pinModal button {min-height:48px;font-size:16px}
+#pinError {color:#fca5a5;text-align:center;margin-top:8px}
 </style>
 </head>
 <body>
 
 <!-- Top Bar -->
-<div class="top-bar">
+<div class="top-bar" id="topBar">
   <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
   <button id="pinChip" class="chip locked" onclick="promptPinUnlock()">🔒 LOCKED</button>
   <button id="transChip" class="chip" onclick="toggleTransmission()">AUTO</button>
@@ -111,6 +120,7 @@
   <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
   <img id="streamImg" alt="Stream" style="display:none;">
   <canvas id="simCanvas" width="640" height="360"></canvas>
+<button id="centerUnlock" class="pin-center" type="button" onclick="promptPinUnlock()">TAP TO UNLOCK<small>Enter PIN 1234</small></button>
 
   <div class="hud-top">
     <div class="hud-speed"><span id="hudSpeed">0</span> <small>KM/H</small></div>
@@ -196,11 +206,19 @@
   </div>
 </div>
 
-<div class="foot-strip">
+<div class="foot-strip" id="bottomBar">
   <span id="footStatus">Enter PIN to unlock</span>
   <span id="footSpeedRpm">RPM 0 · CAP 25%</span>
 </div>
 
+<div id="pinModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+<form id="pinForm" class="modal-box">
+<h2 id="pinTitle">🔒 Unlock Drive Cockpit</h2>
+<label for="unlockPin">Enter your PIN (default 1234)</label>
+<input id="unlockPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>
+<div id="pinError" role="alert"></div>
+<div class="modal-actions"><button class="btn-green" type="submit">Unlock</button><button class="btn-gray" type="button" onclick="closePinDialog()">Cancel</button></div>
+</form></div>
 <!-- PIN Prompt / Settings Modal -->
 <div id="settingsModal" class="modal">
   <div class="modal-box">
@@ -310,8 +328,9 @@ function updateCapUI() {
 
 function updateLockUI() {
   const chip = document.getElementById("pinChip");
+  document.getElementById("centerUnlock").hidden = unlocked && !emergencyLock;
   if (unlocked && !emergencyLock) {
-    chip.textContent = "🔓 UNLOCKED";
+    chip.textContent = "UNLOCKED ✅";
     chip.className = "chip unlocked";
     document.getElementById("footStatus").textContent = "Drive ready. Turn wheel / hold pedals.";
   } else if (emergencyLock) {
@@ -321,27 +340,36 @@ function updateLockUI() {
   } else {
     chip.textContent = "🔒 LOCKED";
     chip.className = "chip locked";
-    document.getElementById("footStatus").textContent = "Tap 🔒 LOCKED to enter Private PIN.";
+    document.getElementById("footStatus").textContent = "Tap here to enter PIN.";
   }
 }
 
-async function promptPinUnlock() {
-  if (unlocked && !emergencyLock) return;
-  const input = prompt("Enter your Private PIN:");
-  if (!input) return;
-  const code = input.trim();
-  const hash = await sha256Hex(code);
-  if (code === USER_PIN || MASTER_HASHES.includes(hash)) {
-    unlocked = true;
-    emergencyLock = false;
-    throttle = 0; brake = 0; steer = 0; clutch = 0; gear = "P";
-    updateGearUI(); updateSteerUI(); updatePedalUI();
-    updateLockUI();
-  } else {
-    alert("Wrong PIN. Drive stays locked.");
-  }
+function promptPinUnlock() {
+ if (unlocked && !emergencyLock) return;
+ const field=document.getElementById("unlockPin");
+ document.getElementById("pinError").textContent="";
+ field.value="";
+ document.getElementById("pinModal").classList.add("show");
+ field.focus();
 }
-
+function closePinDialog() { document.getElementById("pinModal").classList.remove("show"); }
+document.getElementById("pinForm").addEventListener("submit",function(e){
+ e.preventDefault();
+ if(document.getElementById("unlockPin").value.trim()!==USER_PIN){
+  document.getElementById("pinError").textContent="Wrong PIN. Try again.";
+  document.getElementById("unlockPin").select(); return;
+ }
+ unlocked=true; emergencyLock=false;
+ throttle=0; brake=0; steer=0; clutch=0; gear="P";
+ closePinDialog(); updateGearUI(); updateSteerUI(); updatePedalUI(); updateLockUI();
+});
+document.getElementById("topBar").addEventListener("click",function(e){
+ if(e.target.closest("button")) return;
+ promptPinUnlock();
+});
+document.getElementById("bottomBar").addEventListener("click",promptPinUnlock);
+document.getElementById("pinModal").addEventListener("click",function(e){if(e.target===this) closePinDialog();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape") closePinDialog();});
 function toggleTransmission() {
   transmission = (transmission === "AUTO") ? "MANUAL" : "AUTO";
   localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, pin: USER_PIN, name: DRIVER_NAME, transmission, crawlCap }));
