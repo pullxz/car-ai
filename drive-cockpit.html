@@ -156,14 +156,32 @@
 .cam-view video, .cam-view img, .cam-view canvas { object-fit:contain; }
 .pedal { touch-action:none; }
 </style>
+<style>
+/* Task 27: simultaneous simulated views; reverse prioritizes rear. */
+.top-bar #readyChip[hidden] { display:none; }
+.cam-view { display:flex; flex-direction:column; padding:4px; }
+.camera-grid { display:grid; flex:1; min-height:0; gap:4px;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-rows:minmax(0,2.5fr) minmax(0,1fr);
+  grid-template-areas:"front front front" "left back right"; }
+.camera-grid[data-gear="R"] { grid-template-areas:"back back back" "left front right"; }
+.camera-tile { position:relative; min-width:0; min-height:0; overflow:hidden; border:1px solid #475569; border-radius:6px; background:#020617; }
+.camera-tile.front {grid-area:front;} .camera-tile.back {grid-area:back;}
+.camera-tile.left {grid-area:left;} .camera-tile.right {grid-area:right;}
+.camera-tile canvas {width:100%;height:100%;object-fit:fill;}
+.camera-tile span {position:absolute;bottom:3px;left:3px;background:rgba(2,6,23,.85);color:#bae6fd;font-size:10px;font-weight:700;padding:2px 5px;border-radius:3px;}
+.camera-grid[data-gear="R"] .back, .camera-grid:not([data-gear="R"]) .front {border-color:#38bdf8;}
+.cam-view .hud-top {z-index:2; background:rgba(2,6,23,.6); padding:2px 5px; border-radius:5px; top:8px; left:8px; right:auto; gap:12px;}
+#signalHud {z-index:2;}
+</style>
 </head>
 <body>
 
 <!-- Top Bar -->
 <div class="top-bar" id="topBar">
   <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
-  <span class="chip unlocked" id="readyChip">UNLOCKED ✅</span>
-  <span class="chip">AIV SIM</span>
+  <span id="readyChip" hidden></span>
+  
   <button class="chip purple" onclick="openSettings()">⚙️</button>
 </div>
 
@@ -184,7 +202,12 @@
 <div class="cam-view">
   <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
   <img id="streamImg" alt="Stream" style="display:none;">
-  <canvas id="simCanvas" width="640" height="360"></canvas>
+  <div id="cameraGrid" class="camera-grid" data-gear="P" aria-label="Four simulated camera views">
+    <div class="camera-tile front"><canvas id="simCanvas" width="640" height="360"></canvas><span>F · FRONT</span></div>
+    <div class="camera-tile back"><canvas width="640" height="360"></canvas><span>B · BACK</span></div>
+    <div class="camera-tile left"><canvas width="640" height="360"></canvas><span>L · LEFT</span></div>
+    <div class="camera-tile right"><canvas width="640" height="360"></canvas><span>R · RIGHT</span></div>
+  </div>
 
   <div id="signalHud" aria-live="off"></div>
   <div class="hud-top">
@@ -195,12 +218,7 @@
     </div>
   </div>
 
-  <div class="cam-switch-row">
-    <button id="camBtnSim" class="active" onclick="setCamMode('sim')">🖥️ HUD</button>
-    <button id="camBtnPhone" onclick="setCamMode('phone')">📷 Cam</button>
-    
-    
-  </div>
+
 </div>
 
 <!-- Gear + Emergency Stop Strip -->
@@ -538,6 +556,7 @@ function updateGearUI() {
     document.getElementById("g" + g).classList.toggle("active", gear === g);
   });
   document.getElementById("hudGear").textContent = gear;
+  document.getElementById("cameraGrid").dataset.gear = gear;
   document.getElementById("modeLabel").textContent = ({P:"PARK MODE",R:"REVERSE MODE",N:"NEUTRAL MODE",D:"DRIVE MODE"})[gear];
 }
 
@@ -567,8 +586,8 @@ function setCamMode(mode) {
   if (mode !== "sim" && mode !== "phone") return;
   if(mode!=="sim") safeSimStop("Phone camera selected");
   camMode = mode;
-  document.getElementById("camBtnSim").classList.toggle("active", mode === "sim");
-  document.getElementById("camBtnPhone").classList.toggle("active", mode === "phone");
+
+
   
 
   const vid = document.getElementById("phoneVideo");
@@ -660,9 +679,9 @@ function updateSimPhysics() {
   }
 }
 
-function drawSimCanvas() {
-  if (camMode !== "sim") return;
-  const w = simCanvas.width, h = simCanvas.height;
+function drawSimCanvas(canvas, cameraView) {
+  const ctx=canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
   const horizon = h * 0.42;
 
   if(!cameraOn || !simLink) {
@@ -671,7 +690,7 @@ function drawSimCanvas() {
     ctx.fillText(!simLink?"SIM LINK LOST":"CAMERA OFF",w/2,h/2); ctx.textAlign="start"; return;
   }
   if(cameraView!=="FRONT") {
-    drawAuxView(w,h); return;
+    drawAuxView(w,h,ctx,cameraView); return;
   }
   // Sky
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
@@ -749,7 +768,7 @@ function drawSimCanvas() {
   }
 }
 
-function drawAuxView(w,h) {
+function drawAuxView(w,h,ctx,cameraView) {
   ctx.fillStyle="#101827"; ctx.fillRect(0,0,w,h);
   ctx.fillStyle="#334155"; ctx.fillRect(0,h*.55,w,h*.45);
   ctx.strokeStyle="#94a3b8"; ctx.lineWidth=4;
@@ -852,7 +871,10 @@ function simLoop() {
   updateAudio();
   roadDistance += virtualSpeed * 0.035;
   if(obstacle && !document.hidden && camMode==="sim") obstacle.distance=Math.max(0,obstacle.distance-Math.max(0,virtualSpeed)*0.025);
-  drawSimCanvas();
+  document.querySelectorAll(".camera-tile").forEach(tile=>{
+    const view=tile.classList.contains("front")?"FRONT":tile.classList.contains("back")?"BACK":tile.classList.contains("left")?"LEFT":"RIGHT";
+    drawSimCanvas(tile.querySelector("canvas"),view);
+  });
   requestAnimationFrame(simLoop);
 }
 
@@ -970,7 +992,7 @@ const quickSafety=document.querySelector(".quick-controls:not(#cameraControls):l
 drawerHeading.after(typeControls,soundControls,autoControls);
 const cameraControls=document.getElementById("cameraControls");
 const camRow=document.querySelector(".cam-switch-row");
-["FRONT","BACK","LEFT","RIGHT"].forEach(v=>camRow.appendChild(document.getElementById("view"+v)));
+
 drawerBox.append(cameraControls);
 const cameraPower=document.getElementById("cameraPower"), linkPower=document.getElementById("linkPower");
 drawerBox.append(cameraPower,linkPower); linkPower.hidden=true; linkPower.style.display="none";
