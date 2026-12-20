@@ -274,7 +274,7 @@ let transmission = "AUTO";
 let sport = false, battery = 100, rpm = 800, simGear = 1, roadDistance = 0;
 
 let autoDrive=false, obstacle=null;
-let cameraView="FRONT", cameraOn=true, simLink=true;
+let cameraView="FRONT", cameraOn=true, simLink=true, inputEpoch=0;
 const AUTO_MAX_KMH=5;
 let virtualSpeed = 0;
 let virtualHeading = 0;
@@ -354,7 +354,7 @@ function getClientX(e) {
 
 function wheelPointerDown(e) {
   disengageAuto();
-  if (emergencyStop || !simLink) return;
+  if (emergencyStop || !simLink || !cameraOn) return;
   e.preventDefault();
   wheelDragging = true;
   wheelStartX = getClientX(e);
@@ -409,7 +409,9 @@ function attachHoldPedal(elId, getter, setter, step, decayOnRelease) {
     if (emergencyStop || !simLink) return;
     disengageAuto();
     if (timer) clearInterval(timer);
+    const epoch=inputEpoch;
     timer = setInterval(() => {
+      if(epoch!==inputEpoch || emergencyStop || !simLink || !cameraOn) { clearInterval(timer); timer=null; return; }
       const current = getter();
       const next = Math.min(100, current + step);
       setter(next);
@@ -506,6 +508,7 @@ function setGear(g) {
 function triggerEStop() {
   disengageAuto();
   if (emergencyStop) { emergencyStop = false; brake = 0; updatePedalUI(); updateReadyUI(); return; }
+  inputEpoch++; wheelDragging=false;
   brakeLocked = false; updateBrakeLockUI();
   throttle = 0; brake = 100; steer = 0; gear = "P"; emergencyStop = true; virtualSpeed = 0;
   updateGearUI(); updateSteerUI(); updatePedalUI(); updateReadyUI();
@@ -620,6 +623,9 @@ function drawSimCanvas() {
     ctx.fillStyle="#fca5a5"; ctx.font="bold 24px sans-serif"; ctx.textAlign="center";
     ctx.fillText(!simLink?"SIM LINK LOST":"CAMERA OFF",w/2,h/2); ctx.textAlign="start"; return;
   }
+  if(cameraView!=="FRONT") {
+    drawAuxView(w,h); return;
+  }
   // Sky
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
   sky.addColorStop(0, lightsOn ? "#071326" : "#030815");
@@ -696,6 +702,30 @@ function drawSimCanvas() {
   }
 }
 
+function drawAuxView(w,h) {
+  ctx.fillStyle="#101827"; ctx.fillRect(0,0,w,h);
+  ctx.fillStyle="#334155"; ctx.fillRect(0,h*.55,w,h*.45);
+  ctx.strokeStyle="#94a3b8"; ctx.lineWidth=4;
+  ctx.fillStyle="#475569";
+  if(cameraView==="UNDER" || cameraView==="WHEEL") {
+    ctx.fillRect(w*.22,h*.18,w*.56,h*.64);
+    ctx.strokeRect(w*.22,h*.18,w*.56,h*.64);
+    ctx.fillStyle="#111827";
+    const xs=cameraView==="WHEEL"?[.35,.65]:[.2,.8];
+    xs.forEach(x=>{ctx.beginPath();ctx.ellipse(w*x,h*.5,w*.07,h*.22,0,0,Math.PI*2);ctx.fill();ctx.stroke();});
+  } else {
+    ctx.beginPath(); ctx.moveTo(w*.35,h*.55);ctx.lineTo(w*.65,h*.55);
+    ctx.lineTo(w*.95,h);ctx.lineTo(w*.05,h);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#facc15";
+    ctx.fillRect(w*.49,h*.61,w*.02,h*.11);
+    ctx.fillRect(w*.48,h*.82,w*.04,h*.14);
+    ctx.fillStyle="#1e293b";
+    if(cameraView==="LEFT") ctx.fillRect(0,h*.6,w*.18,h*.4);
+    if(cameraView==="RIGHT") ctx.fillRect(w*.82,h*.6,w*.18,h*.4);
+  }
+  ctx.fillStyle="#e2e8f0";ctx.font="bold 20px sans-serif";ctx.textAlign="center";
+  ctx.fillText(cameraView+" · SIMULATED VIEW",w/2,h*.12);ctx.textAlign="start";
+}
 function autoUI() {
   const b=document.getElementById("autoDriveBtn");
   b.textContent=autoDrive?"AUTO DRIVE ON":"AUTO DRIVE OFF";
@@ -709,7 +739,7 @@ function disengageAuto() {
   document.getElementById("footStatus").textContent="Manual control";
 }
 function safeSimStop(reason) {
-  disengageAuto(); wheelDragging=false;
+  disengageAuto(); wheelDragging=false; inputEpoch++;
   throttle=0; brake=100; steer=0; virtualSpeed=0; gear="P"; brakeLocked=false;
   updateGearUI(); updatePedalUI(); updateSteerUI(); updateBrakeLockUI();
   document.getElementById("footStatus").textContent=reason+" — simulation stopped";
