@@ -95,20 +95,6 @@
   .modal-actions button { flex: 1; padding: 9px; border-radius: 8px; border: none; font-size: 12px; font-weight: bold; cursor: pointer; }
   .btn-green { background: #16a34a; color: white; } .btn-gray { background: #475569; color: white; }
 
-.top-bar,.foot-strip {cursor:pointer;min-height:32px}
-.pin-center {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:20;width:min(90%,360px);min-height:78px;padding:12px;border:2px solid #7dd3fc;border-radius:16px;background:#0369a1;color:white;font-size:clamp(20px,5vw,30px);font-weight:800;box-shadow:0 4px 18px #0009;cursor:pointer}
-.pin-center small {display:block;font-size:16px;margin-top:5px}
-.pin-center[hidden] {display:none}
-#pinModal {touch-action:manipulation}
-#pinModal input {font-size:24px;text-align:center;min-height:48px}
-#pinModal button {min-height:48px;font-size:16px}
-#pinError {color:#fca5a5;text-align:center;margin-top:8px}
-#pinModal {touch-action:manipulation}
-#pinModal .pin-keys {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
-#pinModal .pin-keys button {background:#334155;color:white;border:1px solid #64748b;border-radius:9px;min-height:42px;font-size:22px;font-weight:bold;touch-action:manipulation}
-#pinModal .pin-keys button:active {background:#0284c7}
-#pinModal .modal-box {max-height:95dvh;overflow-y:auto}
-
 </style>
 </head>
 <body>
@@ -116,7 +102,7 @@
 <!-- Top Bar -->
 <div class="top-bar" id="topBar">
   <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
-  <button id="pinChip" class="chip locked" onclick="promptPinUnlock()">🔒 LOCKED</button>
+  <span class="chip unlocked" id="readyChip">UNLOCKED ✅</span>
   <button id="transChip" class="chip" onclick="toggleTransmission()">AUTO</button>
   <button class="chip purple" onclick="openSettings()">⚙️</button>
 </div>
@@ -126,7 +112,6 @@
   <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
   <img id="streamImg" alt="Stream" style="display:none;">
   <canvas id="simCanvas" width="640" height="360"></canvas>
-<button id="centerUnlock" class="pin-center" type="button" onclick="promptPinUnlock()">TAP TO UNLOCK<small>Enter PIN 1234</small></button>
 
   <div class="hud-top">
     <div class="hud-speed"><span id="hudSpeed">0</span> <small>KM/H</small></div>
@@ -155,7 +140,7 @@
   <div style="font-size:10px;color:#94a3b8;text-align:center;">
     Hold brake ≥30% to shift
   </div>
-  <button class="estop-btn" onclick="triggerEStop()">🚨 STOP</button>
+  <button id="stopBtn" class="estop-btn" onclick="triggerEStop()">🚨 STOP</button>
 </div>
 
 <!-- Driving Controls Deck (Steering Wheel + Hold Pedals) -->
@@ -213,42 +198,17 @@
 </div>
 
 <div class="foot-strip" id="bottomBar">
-  <span id="footStatus">Enter PIN to unlock</span>
+  <span id="footStatus">Drive ready. Turn wheel / hold pedals.</span>
   <span id="footSpeedRpm">RPM 0 · CAP 25%</span>
 </div>
 
-<div id="pinModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
-<form id="pinForm" class="modal-box">
-<h2 id="pinTitle">🔒 Unlock Drive Cockpit</h2>
-<label for="unlockPin">Enter your PIN (default 1234)</label>
-<input id="unlockPin" type="password" readonly inputmode="none" maxlength="6" autocomplete="off" aria-label="PIN entered" placeholder="PIN">
-<div class="pin-keys" aria-label="Numeric PIN keypad">
-<button type="button" data-pin-key="1">1</button>
-<button type="button" data-pin-key="2">2</button>
-<button type="button" data-pin-key="3">3</button>
-<button type="button" data-pin-key="4">4</button>
-<button type="button" data-pin-key="5">5</button>
-<button type="button" data-pin-key="6">6</button>
-<button type="button" data-pin-key="7">7</button>
-<button type="button" data-pin-key="8">8</button>
-<button type="button" data-pin-key="9">9</button>
-<button type="button" data-pin-key="Clear">Clear</button>
-<button type="button" data-pin-key="0">0</button>
-<button type="button" data-pin-key="⌫">⌫</button>
-</div>
-<div id="pinError" role="alert"></div>
-<div class="modal-actions"><button class="btn-green" type="submit">Unlock</button><button class="btn-gray" type="button" onclick="closePinDialog()">Cancel</button></div>
-</form></div>
-<!-- PIN Prompt / Settings Modal -->
+<!-- Settings Modal -->
 <div id="settingsModal" class="modal">
   <div class="modal-box">
     <h2>⚙️ Settings</h2>
 
     <label>Simulation label (local only)</label>
     <input id="setRoom" type="text" placeholder="pullxz_car_demo1">
-
-    <label>Private PIN (4–6 digits)</label>
-    <input id="setPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter private PIN">
 
     <label>Driver Name</label>
     <input id="setName" type="text" placeholder="e.g. Musa">
@@ -271,16 +231,12 @@
 <!-- Simulation only: no external MQTT library or vehicle connection. -->
 <script>
 const CFG_KEY = "carai_drive_cfg_v1";
-const MASTER_HASHES = [
-  "3bce34cf57a95e0766d9a6b5b830403f317f1462792c540dbec98895a20d3531",
-  "eb29cee9815cc7c4b4ae720387b9b31e6f984817e0a9cba436d25e7bbdbe2cda"
-];
+
 
 let ROOM = "pullxz_car_demo1";
-let USER_PIN = "1234";
+
 let DRIVER_NAME = "Boss";
-let unlocked = false;
-let emergencyLock = false;
+let emergencyStop = false;
 
 let steer = 0;          // -100..+100
 let throttle = 0;       // 0..100
@@ -304,19 +260,12 @@ let phoneStream = null;
 const simCanvas = document.getElementById("simCanvas");
 const ctx = simCanvas.getContext("2d");
 
-async function sha256Hex(str) {
-  const buf = new TextEncoder().encode(str);
-  const hash = await crypto.subtle.digest("SHA-256", buf);
-  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
 function loadCfg() {
   try {
     const raw = localStorage.getItem(CFG_KEY);
     if (raw) {
       const c = JSON.parse(raw);
       if (c.room) ROOM = c.room;
-      if (c.pin) USER_PIN = String(c.pin);
       if (c.name) DRIVER_NAME = c.name;
       if (c.transmission) transmission = c.transmission;
       if (c.crawlCap) crawlCap = Number(c.crawlCap);
@@ -325,7 +274,7 @@ function loadCfg() {
   refreshTopics();
   updateTransUI();
   updateCapUI();
-  updateLockUI();
+  updateReadyUI();
 }
 
 function refreshTopics() {
@@ -346,63 +295,14 @@ function updateCapUI() {
   document.getElementById("footSpeedRpm").textContent = `RPM ${Math.round(800 + throttle*10)} · CAP ${crawlCap}%`;
 }
 
-function updateLockUI() {
-  const chip = document.getElementById("pinChip");
-  document.getElementById("centerUnlock").hidden = unlocked && !emergencyLock;
-  if (unlocked && !emergencyLock) {
-    chip.textContent = "UNLOCKED ✅";
-    chip.className = "chip unlocked";
-    document.getElementById("footStatus").textContent = "Drive ready. Turn wheel / hold pedals.";
-  } else if (emergencyLock) {
-    chip.textContent = "🚨 E-STOP";
-    chip.className = "chip locked";
-    document.getElementById("footStatus").textContent = "E-STOP active. Tap 🚨 STOP or enter PIN.";
-  } else {
-    chip.textContent = "🔒 LOCKED";
-    chip.className = "chip locked";
-    document.getElementById("footStatus").textContent = "Tap here to enter PIN.";
-  }
+function updateReadyUI() {
+  document.getElementById("readyChip").textContent = emergencyStop ? "🚨 E-STOP" : "UNLOCKED ✅";
+  document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Drive ready. Turn wheel / hold pedals.";
+  document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
 }
-
-function promptPinUnlock() {
- if (unlocked && !emergencyLock) return;
- const field=document.getElementById("unlockPin");
- document.getElementById("pinError").textContent="";
- field.value="";
- document.getElementById("pinModal").classList.add("show");
- // Use the on-screen keypad; no native keyboard or popup is required.
-}
-function closePinDialog() { document.getElementById("pinModal").classList.remove("show"); }
-document.getElementById("pinForm").addEventListener("submit",function(e){
- e.preventDefault();
- if(document.getElementById("unlockPin").value.trim()!==USER_PIN){
-  document.getElementById("pinError").textContent="Wrong PIN. Try again.";
-  document.getElementById("unlockPin").value=""; return;
- }
- unlocked=true; emergencyLock=false;
- throttle=0; brake=0; steer=0; clutch=0; gear="P";
- closePinDialog(); updateGearUI(); updateSteerUI(); updatePedalUI(); updateLockUI();
-});
-document.querySelectorAll("[data-pin-key]").forEach(function(btn){
- btn.addEventListener("click",function(){
-  const field=document.getElementById("unlockPin");
-  const k=btn.getAttribute("data-pin-key");
-  document.getElementById("pinError").textContent="";
-  if(k==="Clear") field.value="";
-  else if(k==="⌫") field.value=field.value.slice(0,-1);
-  else if(field.value.length<6) field.value+=k;
- });
-});
-document.getElementById("topBar").addEventListener("click",function(e){
- if(e.target.closest("button")) return;
- promptPinUnlock();
-});
-document.getElementById("bottomBar").addEventListener("click",promptPinUnlock);
-document.getElementById("pinModal").addEventListener("click",function(e){if(e.target===this) closePinDialog();});
-document.addEventListener("keydown",function(e){if(e.key==="Escape") closePinDialog();});
 function toggleTransmission() {
   transmission = (transmission === "AUTO") ? "MANUAL" : "AUTO";
-  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, pin: USER_PIN, name: DRIVER_NAME, transmission, crawlCap }));
+  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, name: DRIVER_NAME, transmission, crawlCap }));
   updateTransUI();
 }
 
@@ -421,7 +321,7 @@ function getClientX(e) {
 }
 
 function wheelPointerDown(e) {
-  if (!requireUnlocked()) return;
+  if (emergencyStop) return;
   e.preventDefault();
   wheelDragging = true;
   wheelStartX = getClientX(e);
@@ -473,7 +373,7 @@ function attachHoldPedal(elId, getter, setter, step, decayOnRelease) {
 
   function start(e) {
     e.preventDefault();
-    if (!requireUnlocked()) return;
+    if (emergencyStop) return;
     if (timer) clearInterval(timer);
     timer = setInterval(() => {
       const current = getter();
@@ -506,7 +406,7 @@ attachHoldPedal("pedalBrake", () => brake, (v) => setBrake(v), 9, true);
 attachHoldPedal("pedalClutch", () => clutch, (v) => { clutch = v; updatePedalUI(); publishDriveState(); }, 10, true);
 
 function setThrottle(v) {
-  if (!requireUnlocked()) return;
+  if (emergencyStop) return;
   throttle = Math.max(0, Math.min(crawlCap, v));
   if (throttle > 0) brake = 0;
   updatePedalUI();
@@ -514,7 +414,7 @@ function setThrottle(v) {
 }
 
 function setBrake(v) {
-  if (!requireUnlocked()) return;
+  if (emergencyStop) return;
   brake = Math.max(0, Math.min(100, v));
   if (brake > 0) throttle = 0;
   updatePedalUI();
@@ -533,14 +433,6 @@ function updatePedalUI() {
 }
 
 /* ---------- GEAR & SAFETY ---------- */
-function requireUnlocked() {
-  if (!unlocked || emergencyLock) {
-    document.getElementById("footStatus").textContent = "Locked! Tap 🔒 LOCKED to enter PIN.";
-    return false;
-  }
-  return true;
-}
-
 function updateGearUI() {
   ["P","R","N","D"].forEach(g => {
     document.getElementById("g" + g).classList.toggle("active", gear === g);
@@ -549,7 +441,7 @@ function updateGearUI() {
 }
 
 function setGear(g) {
-  if (!requireUnlocked()) return;
+  if (emergencyStop) return;
   if ((g === "D" || g === "R") && brake < 30) {
     document.getElementById("footStatus").textContent = "Hold BRAKE ≥30% before shifting to D or R.";
     return;
@@ -566,7 +458,8 @@ function setGear(g) {
 }
 
 function triggerEStop() {
-  throttle = 0; brake = 100; steer = 0; gear = "P"; clutch = 0; emergencyLock = true;
+  if (emergencyStop) { emergencyStop = false; brake = 0; updatePedalUI(); updateReadyUI(); return; }
+  throttle = 0; brake = 100; steer = 0; gear = "P"; clutch = 0; emergencyStop = true;
   updateGearUI(); updateSteerUI(); updatePedalUI(); updateLockUI();
   publishDriveState(true);
 }
@@ -618,10 +511,7 @@ function publishDriveState(isEmergency = false) {
 
 /* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
 function updateSimPhysics() {
-  if (!unlocked || emergencyLock) {
-    throttle = 0;
-    if (emergencyLock) brake = 100;
-  }
+  if (emergencyStop) { throttle = 0; brake = 100; virtualSpeed = 0; }
 
   let effThrottle = throttle;
   stalled = false;
@@ -728,19 +618,10 @@ function simLoop() {
   requestAnimationFrame(simLoop);
 }
 
-// Periodic heartbeat while driving
-setInterval(() => {
-  if (false) {
-    if (throttle > 0 || brake > 0 || Math.abs(steer) > 0 || clutch > 0) {
-      publishDriveState();
-    }
-  }
-}, 180);
-
 // Watchdog when page hidden/backgrounded
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    emergencyLock = true; throttle = 0; brake = 100; steer = 0;
+    throttle = 0; brake = 0; steer = 0; clutch = 0;
     updatePedalUI(); updateSteerUI(); updateLockUI();
     publishDriveState(true);
   }
@@ -748,7 +629,6 @@ document.addEventListener("visibilitychange", () => {
 
 function openSettings() {
   document.getElementById("setRoom").value = ROOM;
-  document.getElementById("setPin").value = "";
   document.getElementById("setName").value = DRIVER_NAME;
   document.getElementById("setCap").value = String(crawlCap);
   document.getElementById("settingsModal").classList.add("show");
@@ -758,14 +638,11 @@ function closeSettings() {
 }
 function saveSettings() {
   const r = document.getElementById("setRoom").value.trim();
-  const p = document.getElementById("setPin").value.trim();
   const n = document.getElementById("setName").value.trim() || "Boss";
   crawlCap = Number(document.getElementById("setCap").value);
   if (r.length < 4) { alert("Room Key must be at least 4 characters."); return; }
-  if (!/^\d{4,6}$/.test(p)) { alert("Private PIN must be 4 to 6 digits."); return; }
-  ROOM = r; USER_PIN = p; DRIVER_NAME = n;
-  unlocked = false; emergencyLock = false;
-  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, pin: USER_PIN, name: DRIVER_NAME, transmission, crawlCap }));
+  ROOM = r; DRIVER_NAME = n;
+  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, name: DRIVER_NAME, transmission, crawlCap }));
   refreshTopics();
   closeSettings();
   updateCapUI();
@@ -780,8 +657,7 @@ updateSteerUI();
 updatePedalUI();
 connectMQTT();
 simLoop();
-// Show the built-in keypad immediately on startup.
-promptPinUnlock();
+
 </script>
 </body>
 </html>
