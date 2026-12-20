@@ -95,6 +95,21 @@
   .modal-actions button { flex: 1; padding: 9px; border-radius: 8px; border: none; font-size: 12px; font-weight: bold; cursor: pointer; }
   .btn-green { background: #16a34a; color: white; } .btn-gray { background: #475569; color: white; }
 
+
+
+.top-bar { position:relative; z-index:9999; min-height:54px; gap:6px; }
+.top-bar button, .estop-btn, .quick-controls button { min-height:44px; padding:8px 12px; font-size:14px; touch-action:manipulation; position:relative; z-index:9999; }
+.mid-strip { position:relative; z-index:9999; flex-wrap:wrap; }
+.gear-group { flex:1; gap:6px; }
+.gear-btn { flex:1; min-width:44px; height:48px; font-size:20px; touch-action:manipulation; }
+#modeLabel { font-size:12px; font-weight:bold; color:#e2e8f0; }
+#gD.active { background:#15803d; border-color:#4ade80; color:white; }
+.quick-controls { display:flex; gap:8px; padding:4px 8px; background:#0f172a; position:relative; z-index:9999; }
+.quick-controls button { flex:1; background:#334155; color:white; border:1px solid #64748b; border-radius:8px; }
+.quick-controls button.selected { background:#b45309; }
+.modal { z-index:10000; }
+.pedal { touch-action:none; }
+
 </style>
 </head>
 <body>
@@ -137,13 +152,15 @@
     <button id="gN" class="gear-btn" onclick="setGear('N')">N</button>
     <button id="gD" class="gear-btn" onclick="setGear('D')">D</button>
   </div>
-  <div style="font-size:10px;color:#94a3b8;text-align:center;">
-    Hold brake ≥30% to shift
-  </div>
-  <button id="stopBtn" class="estop-btn" onclick="triggerEStop()">🚨 STOP</button>
+  <span id="modeLabel">PARK MODE</span>
+  <button id="stopBtn" class="estop-btn" onclick="triggerEStop()">🚨 E-STOP</button>
 </div>
 
 <!-- Driving Controls Deck (Steering Wheel + Hold Pedals) -->
+<div class="quick-controls">
+<button id="brakeLockBtn" onclick="toggleBrakeLock()">BRAKE LOCK OFF</button>
+<button id="capBtn" onclick="toggleCap()">CAP 25% ON</button>
+</div>
 <div class="deck">
   <!-- Steering Wheel -->
   <div class="steer-zone">
@@ -244,6 +261,8 @@ let brake = 0;          // 0..100
 let clutch = 0;         // 0..100 (0 = released, 100 = pressed down)
 let gear = "P";
 let crawlCap = 25;
+let capEnabled = true;
+let brakeLocked = false;
 let transmission = "AUTO";
 
 let virtualSpeed = 0;
@@ -291,13 +310,14 @@ function updateTransUI() {
 }
 
 function updateCapUI() {
-  document.getElementById("hudCap").textContent = "CAP " + crawlCap + "%";
-  document.getElementById("footSpeedRpm").textContent = `RPM ${Math.round(800 + throttle*10)} · CAP ${crawlCap}%`;
+  document.getElementById("hudCap").textContent = capEnabled ? "CAP " + crawlCap + "%" : "CAP OFF";
+  document.getElementById("capBtn").textContent = capEnabled ? "CAP " + crawlCap + "% ON" : "CAP OFF (100%)";
+  document.getElementById("footSpeedRpm").textContent = `RPM ${Math.round(800 + throttle*10)} · CAP ${capEnabled ? crawlCap + "%" : "OFF"}`;
 }
 
 function updateReadyUI() {
   document.getElementById("readyChip").textContent = emergencyStop ? "🚨 E-STOP" : "UNLOCKED ✅";
-  document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Drive ready. Turn wheel / hold pedals.";
+  document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Drive ready. Tap a gear / hold pedals.";
   document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
 }
 function toggleTransmission() {
@@ -361,9 +381,9 @@ window.addEventListener("touchmove", wheelPointerMove, { passive: false });
 window.addEventListener("touchend", wheelPointerUp);
 
 function updateSteerUI() {
-  const angleDeg = (steer / 100) * 150; // ±150 degrees rotation
+  const angleDeg = (steer / 100) * 90;
   wheelSvg.style.transform = `rotate(${angleDeg}deg)`;
-  steerAngleBadge.textContent = Math.round(steer) + "%";
+  steerAngleBadge.textContent = Math.round(angleDeg) + "°";
 }
 
 /* ---------- HOLD PEDALS (Longer hold = higher) ---------- */
@@ -383,6 +403,7 @@ function attachHoldPedal(elId, getter, setter, step, decayOnRelease) {
   }
 
   function stop(e) {
+    if (!timer) return;
     if (e) e.preventDefault();
     if (timer) { clearInterval(timer); timer = null; }
     if (decayOnRelease) {
@@ -405,17 +426,33 @@ attachHoldPedal("pedalThrottle", () => throttle, (v) => { if (v === 0) throttle 
 attachHoldPedal("pedalBrake", () => brake, (v) => setBrake(v), 9, true);
 attachHoldPedal("pedalClutch", () => clutch, (v) => { clutch = v; updatePedalUI(); publishDriveState(); }, 10, true);
 
+function updateBrakeLockUI() {
+  document.getElementById("brakeLockBtn").textContent = brakeLocked ? "BRAKE LOCK ON" : "BRAKE LOCK OFF";
+  document.getElementById("brakeLockBtn").classList.toggle("selected", brakeLocked);
+}
+function toggleBrakeLock() {
+  if (emergencyStop) return;
+  brakeLocked = !brakeLocked;
+  brake = brakeLocked ? 100 : 0;
+  if (brakeLocked) throttle = 0;
+  updateBrakeLockUI(); updatePedalUI();
+}
+function toggleCap() {
+  capEnabled = !capEnabled;
+  if (capEnabled) throttle = Math.min(throttle, crawlCap);
+  updateCapUI(); updatePedalUI();
+}
 function setThrottle(v) {
   if (emergencyStop) return;
-  throttle = Math.max(0, Math.min(crawlCap, v));
-  if (throttle > 0) brake = 0;
+  throttle = Math.max(0, Math.min(capEnabled ? crawlCap : 100, v));
+  if (throttle > 0 && !brakeLocked) brake = 0;
   updatePedalUI();
   publishDriveState();
 }
 
 function setBrake(v) {
   if (emergencyStop) return;
-  brake = Math.max(0, Math.min(100, v));
+  brake = brakeLocked ? 100 : Math.max(0, Math.min(100, v));
   if (brake > 0) throttle = 0;
   updatePedalUI();
   publishDriveState();
@@ -438,20 +475,13 @@ function updateGearUI() {
     document.getElementById("g" + g).classList.toggle("active", gear === g);
   });
   document.getElementById("hudGear").textContent = gear;
+  document.getElementById("modeLabel").textContent = ({P:"PARK MODE",R:"REVERSE MODE",N:"NEUTRAL MODE",D:"DRIVE MODE"})[gear];
 }
 
 function setGear(g) {
   if (emergencyStop) return;
-  if ((g === "D" || g === "R") && brake < 30) {
-    document.getElementById("footStatus").textContent = "Hold BRAKE ≥30% before shifting to D or R.";
-    return;
-  }
-  if (transmission === "MANUAL" && (g === "D" || g === "R") && clutch < 20) {
-    document.getElementById("footStatus").textContent = "Press CLUTCH ≥20% before shifting to D or R.";
-    return;
-  }
   gear = g;
-  if (g === "P") throttle = 0;
+  if (g === "P" || g === "N") throttle = 0;
   updateGearUI();
   updatePedalUI();
   publishDriveState();
@@ -459,8 +489,9 @@ function setGear(g) {
 
 function triggerEStop() {
   if (emergencyStop) { emergencyStop = false; brake = 0; updatePedalUI(); updateReadyUI(); return; }
+  brakeLocked = false; updateBrakeLockUI();
   throttle = 0; brake = 100; steer = 0; gear = "P"; clutch = 0; emergencyStop = true;
-  updateGearUI(); updateSteerUI(); updatePedalUI(); updateLockUI();
+  updateGearUI(); updateSteerUI(); updatePedalUI(); updateReadyUI();
   publishDriveState(true);
 }
 
@@ -543,7 +574,7 @@ function updateSimPhysics() {
   if (effThrottle === 0) virtualSpeed *= 0.985;
   if (brake > 60 && Math.abs(virtualSpeed) < 1) virtualSpeed = 0;
 
-  const maxKmh = (crawlCap / 100) * 65;
+  const maxKmh = ((capEnabled ? crawlCap : 100) / 100) * 65;
   if (virtualSpeed > maxKmh) virtualSpeed = maxKmh;
   if (virtualSpeed < -maxKmh * 0.5) virtualSpeed = -maxKmh * 0.5;
 
@@ -553,7 +584,7 @@ function updateSimPhysics() {
 
   document.getElementById("hudSpeed").textContent = Math.abs(virtualSpeed).toFixed(0);
   document.getElementById("footSpeedRpm").textContent =
-    (stalled ? "STALLED · " : "") + `RPM ${Math.round(800 + Math.abs(virtualSpeed)*55 + effThrottle*8)} · CAP ${crawlCap}%`;
+    (stalled ? "STALLED · " : "") + `RPM ${Math.round(800 + Math.abs(virtualSpeed)*55 + effThrottle*8)} · CAP ${capEnabled ? crawlCap + "%" : "OFF"}`;
 }
 
 function drawSimCanvas() {
@@ -622,7 +653,7 @@ function simLoop() {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     throttle = 0; brake = 0; steer = 0; clutch = 0;
-    updatePedalUI(); updateSteerUI(); updateLockUI();
+    updatePedalUI(); updateSteerUI(); updateReadyUI();
     publishDriveState(true);
   }
 });
@@ -646,7 +677,7 @@ function saveSettings() {
   refreshTopics();
   closeSettings();
   updateCapUI();
-  updateLockUI();
+  updateReadyUI();
   
   connectMQTT();
 }
