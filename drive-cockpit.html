@@ -108,6 +108,11 @@
 .modal { z-index:10000; }
 .pedal { touch-action:none; }
 
+ .sound-controls{display:flex;gap:5px;flex-wrap:wrap;padding:5px 6px;background:#111827;position:relative;z-index:9999;flex-shrink:0}
+.sound-controls button{flex:1;min-width:52px;min-height:44px;border:1px solid #64748b;border-radius:8px;background:#1e293b;color:white;font-weight:bold;font-size:13px;touch-action:manipulation;position:relative;z-index:9999}
+.sound-controls button.active{background:#15803d}.sound-controls #hornBtn{background:#b45309;flex:1.4}
+#signalHud{position:absolute;top:36px;left:0;right:0;text-align:center;color:#4ade80;font-size:24px;font-weight:bold;pointer-events:none;text-shadow:0 1px 4px black}
+@media(max-height:550px){.deck{min-height:120px}.wheel-wrap{width:100px;height:100px}.pedal{height:105px}.cam-view{min-height:70px}.top-bar{min-height:36px}.sound-controls button{min-height:36px}}
 </style>
 </head>
 <body>
@@ -122,12 +127,20 @@
 
 <div class="type-select"><button id="typeAUTO" onclick="setCarType('AUTO')">AUTO</button><button id="typeCVT" onclick="setCarType('CVT')">CVT</button><button id="typeDCT" onclick="setCarType('DCT')">DCT</button><button id="typeEV" onclick="setCarType('EV')">EV</button><button id="sportBtn" onclick="toggleSport()" hidden>SPORT OFF</button></div>
 <style>.type-select{display:flex;gap:5px;padding:5px 6px;background:#0f172a;flex-shrink:0}.type-select button{flex:1;min-height:40px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:7px;font-weight:bold;touch-action:manipulation}.type-select button.active{background:#15803d;color:white;border-color:#4ade80}.type-select button[hidden]{display:none}</style>
+<div class="sound-controls" aria-label="Sound and lighting">
+<button id="hornBtn" type="button">HORN</button>
+<button id="lightBtn" onclick="toggleLights()">LIGHT OFF</button>
+<button id="leftBtn" onclick="toggleSignal('left')">◀ LEFT</button>
+<button id="rightBtn" onclick="toggleSignal('right')">RIGHT ▶</button>
+<button id="muteBtn" onclick="toggleMute()">MUTE OFF</button>
+</div>
 <!-- Live Camera / Game HUD View -->
 <div class="cam-view">
   <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
   <img id="streamImg" alt="Stream" style="display:none;">
   <canvas id="simCanvas" width="640" height="360"></canvas>
 
+  <div id="signalHud" aria-live="off"></div>
   <div class="hud-top">
     <div class="hud-speed"><span id="hudSpeed">0</span> <small>KM/H</small></div>
     <div class="hud-right">
@@ -587,8 +600,8 @@ function drawSimCanvas() {
 
   // Sky
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-  sky.addColorStop(0, "#0c4a6e");
-  sky.addColorStop(1, "#38bdf8");
+  sky.addColorStop(0, lightsOn ? "#071326" : "#030815");
+  sky.addColorStop(1, lightsOn ? "#263a55" : "#101827");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, horizon);
 
@@ -612,14 +625,24 @@ function drawSimCanvas() {
   ctx.lineTo(roadBR, h);
   ctx.lineTo(roadBL, h);
   ctx.closePath();
-  ctx.fillStyle = "#334155";
+  ctx.fillStyle = lightsOn ? "#465568" : "#151c28";
   ctx.fill();
 
+  // Simulated headlights illuminate only the virtual road.
+  if (lightsOn) {
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(roadTL,horizon); ctx.lineTo(roadTR,horizon);
+    ctx.lineTo(roadBR,h); ctx.lineTo(roadBL,h); ctx.closePath(); ctx.clip();
+    const beam=ctx.createRadialGradient(w/2,h,10,w/2,h*0.68,h*0.7);
+    beam.addColorStop(0,"rgba(255,245,190,0.65)");
+    beam.addColorStop(1,"rgba(255,245,190,0)");
+    ctx.fillStyle=beam; ctx.fillRect(0,horizon,w,h-horizon); ctx.restore();
+  }
   // Dashed lane lines moving with speed
   const speedAbs = Math.abs(virtualSpeed);
   const dir = virtualSpeed >= 0 ? 1 : -1;
   const offset = roadDistance % 55;
-  ctx.strokeStyle = "#facc15";
+  ctx.strokeStyle = lightsOn ? "#facc15" : "#665b32";
   ctx.lineWidth = 5;
   for (let i = 0; i < 7; i++) {
     let t1 = ((i * 55 + offset) % 385) / 385;
@@ -638,6 +661,7 @@ function drawSimCanvas() {
 
 function simLoop() {
   updateSimPhysics();
+  updateAudio();
   roadDistance += virtualSpeed * 0.035;
   drawSimCanvas();
   requestAnimationFrame(simLoop);
@@ -675,6 +699,70 @@ function saveSettings() {
   showSimulationStatus();
 }
 
+// Local Web Audio synthesis; no downloads or vehicle connection.
+let lightsOn=false, muted=false, signal="", audioCtx=null, master=null;
+let motor=null, motorGain=null, motorFilter=null, hornNodes=[], lastTick=-1;
+function audioStart() {
+  try {
+    if (!audioCtx) {
+      const AC=window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx=new AC();
+      master=audioCtx.createGain(); master.gain.value=muted?0:0.22; master.connect(audioCtx.destination);
+      motor=audioCtx.createOscillator(); motor.type="sawtooth";
+      motorFilter=audioCtx.createBiquadFilter(); motorFilter.type="lowpass"; motorFilter.frequency.value=350;
+      motorGain=audioCtx.createGain(); motorGain.gain.value=0;
+      motor.connect(motorFilter); motorFilter.connect(motorGain); motorGain.connect(master); motor.start();
+    }
+    if (audioCtx.state==="suspended") audioCtx.resume().catch(()=>{});
+  } catch(e) {}
+}
+function tone(freq, duration, volume, type="sine") {
+  if (!audioCtx || muted || document.hidden) return;
+  const t=audioCtx.currentTime, o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(volume,t+0.012); g.gain.exponentialRampToValueAtTime(0.001,t+duration);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t+duration+0.02);
+  o.onended=()=>{o.disconnect();g.disconnect();};
+}
+function horn() {
+  audioStart();
+  tone(400,0.42,0.65,"sawtooth"); tone(500,0.42,0.45,"triangle");
+}
+function toggleMute() {
+  muted=!muted;
+  if(master) master.gain.setTargetAtTime(muted?0:0.22,audioCtx.currentTime,0.02);
+  document.getElementById("muteBtn").textContent=muted?"MUTE ON":"MUTE OFF";
+  document.getElementById("muteBtn").classList.toggle("active",muted);
+}
+function toggleLights() {
+  lightsOn=!lightsOn;
+  const b=document.getElementById("lightBtn"); b.textContent=lightsOn?"LIGHT ON":"LIGHT OFF"; b.classList.toggle("active",lightsOn);
+}
+function toggleSignal(side) {
+  signal=signal===side?"":side; lastTick=-1;
+  document.getElementById("leftBtn").classList.toggle("active",signal==="left");
+  document.getElementById("rightBtn").classList.toggle("active",signal==="right");
+  document.getElementById("leftBtn").setAttribute("aria-pressed",String(signal==="left"));
+  document.getElementById("rightBtn").setAttribute("aria-pressed",String(signal==="right"));
+  if(signal) tone(850,0.07,0.18);
+}
+function updateAudio() {
+  const phase=Math.floor(performance.now()/500);
+  const hud=document.getElementById("signalHud");
+  hud.textContent=signal && phase%2===0 ? (signal==="left"?"◀":"▶") : "";
+  if(signal && phase!==lastTick) {lastTick=phase; if(phase%2===0) tone(850,0.07,0.18);}
+  if(!audioCtx || !motor) return;
+  const t=audioCtx.currentTime, ev=transmission==="EV", speed=Math.abs(virtualSpeed);
+  motor.type=ev?"sine":"sawtooth";
+  motor.frequency.setTargetAtTime(ev?180+speed*4+throttle*1.2:Math.max(32,rpm/20),t,0.08);
+  motorFilter.frequency.setTargetAtTime(ev?1200:220+throttle*7+speed*3,t,0.1);
+  const volume=document.hidden||emergencyStop?0:ev?0.025+throttle*0.0005:0.045+throttle*0.002+speed*0.0005;
+  motorGain.gain.setTargetAtTime(volume,t,0.08);
+}
+document.addEventListener("pointerdown",audioStart,{passive:true});
+document.addEventListener("keydown",audioStart);
+document.getElementById("hornBtn").addEventListener("click",horn);
 loadCfg();
 updateGearUI();
 updateSteerUI();
