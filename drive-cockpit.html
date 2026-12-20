@@ -134,6 +134,7 @@
 <button id="rightBtn" onclick="toggleSignal('right')">RIGHT ▶</button>
 <button id="muteBtn" onclick="toggleMute()">MUTE OFF</button>
 </div>
+<div class="quick-controls"><button id="autoDriveBtn" onclick="toggleAutoDrive()">AUTO DRIVE OFF</button><button onclick="spawnObstacle()">ADD / CLEAR OBSTACLE</button></div>
 <!-- Live Camera / Game HUD View -->
 <div class="cam-view">
   <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
@@ -269,6 +270,7 @@ let brakeLocked = false;
 let transmission = "AUTO";
 let sport = false, battery = 100, rpm = 800, simGear = 1, roadDistance = 0;
 
+let autoDrive=false, obstacle=null, autoPhase=0;
 let virtualSpeed = 0;
 let virtualHeading = 0;
 
@@ -320,6 +322,7 @@ function updateReadyUI() {
 }
 function setCarType(t) {
   if (!["AUTO","CVT","DCT","EV"].includes(t) || t === transmission) return;
+  disengageAuto();
   transmission=t; sport=false; simGear=1; virtualSpeed=0; throttle=0; brakeLocked=false;
   brake=emergencyStop?100:0; gear="P"; rpm=800;
   updateTransUI(); updateGearUI(); updateBrakeLockUI(); updatePedalUI();
@@ -345,6 +348,7 @@ function getClientX(e) {
 }
 
 function wheelPointerDown(e) {
+  disengageAuto();
   if (emergencyStop) return;
   e.preventDefault();
   wheelDragging = true;
@@ -435,6 +439,7 @@ function updateBrakeLockUI() {
 }
 function toggleBrakeLock() {
   if (emergencyStop) return;
+  disengageAuto();
   brakeLocked = !brakeLocked;
   brake = brakeLocked ? 100 : 0;
   if (brakeLocked) throttle = 0;
@@ -447,6 +452,7 @@ function toggleCap() {
 }
 function setThrottle(v) {
   if (emergencyStop) return;
+  disengageAuto();
   throttle = Math.max(0, Math.min(capEnabled ? crawlCap : 100, v));
   if (throttle > 0 && !brakeLocked) brake = 0;
   updatePedalUI();
@@ -455,6 +461,7 @@ function setThrottle(v) {
 
 function setBrake(v) {
   if (emergencyStop) return;
+  disengageAuto();
   brake = brakeLocked ? 100 : Math.max(0, Math.min(100, v));
   if (brake > 0) throttle = 0;
   updatePedalUI();
@@ -481,6 +488,7 @@ function updateGearUI() {
 
 function setGear(g) {
   if (emergencyStop) return;
+  disengageAuto();
   gear = g;
   if (g === "P") { throttle = 0; virtualSpeed = 0; }
   if (g === "N") throttle = 0;
@@ -490,6 +498,7 @@ function setGear(g) {
 }
 
 function triggerEStop() {
+  disengageAuto();
   if (emergencyStop) { emergencyStop = false; brake = 0; updatePedalUI(); updateReadyUI(); return; }
   brakeLocked = false; updateBrakeLockUI();
   throttle = 0; brake = 100; steer = 0; gear = "P"; emergencyStop = true; virtualSpeed = 0;
@@ -500,6 +509,7 @@ function triggerEStop() {
 /* ---------- CAMERA MODES ---------- */
 function setCamMode(mode) {
   if (mode !== "sim" && mode !== "phone") return;
+  if(mode!=="sim") disengageAuto();
   camMode = mode;
   document.getElementById("camBtnSim").classList.toggle("active", mode === "sim");
   document.getElementById("camBtnPhone").classList.toggle("active", mode === "phone");
@@ -544,6 +554,7 @@ function publishDriveState(isEmergency = false) {
 
 /* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
 function updateSimPhysics() {
+  if(autoDrive) updateAutoDrive();
   if (emergencyStop) { throttle = 0; brake = 100; virtualSpeed = 0; }
 
   let effThrottle = brake > 0 || emergencyStop ? 0 : throttle;
@@ -657,12 +668,57 @@ function drawSimCanvas() {
     ctx.lineTo(x2, y2);
     ctx.stroke();
   }
+  if(obstacle) {
+    const p=Math.max(0,Math.min(1,1-obstacle.distance/75));
+    const size=12+65*p, x=w/2-tilt*(0.25+p*0.85), y=horizon+(h-horizon)*p;
+    ctx.fillStyle="#e76b22"; ctx.fillRect(x-size/2,y-size,size,size);
+    ctx.fillStyle="#fff"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("OBSTACLE",x,Math.max(horizon+15,y-size-5)); ctx.textAlign="start";
+  }
 }
 
+function autoUI() {
+  const b=document.getElementById("autoDriveBtn");
+  b.textContent=autoDrive?"AUTO DRIVE ON":"AUTO DRIVE OFF";
+  b.classList.toggle("selected",autoDrive);
+  b.setAttribute("aria-pressed",String(autoDrive));
+}
+function disengageAuto() {
+  if(!autoDrive) return;
+  autoDrive=false; throttle=0; brake=0; steer=0;
+  autoUI(); updatePedalUI(); updateSteerUI();
+  document.getElementById("footStatus").textContent="Manual control";
+}
+function toggleAutoDrive() {
+  if(autoDrive) {disengageAuto(); return;}
+  if(emergencyStop || camMode!=="sim") return;
+  brakeLocked=false; updateBrakeLockUI(); gear="D"; updateGearUI();
+  throttle=0; brake=0; steer=0; autoDrive=true; autoUI();
+}
+function spawnObstacle() {
+  if(camMode!=="sim") return;
+  obstacle=obstacle?null:{distance:65};
+  document.getElementById("footStatus").textContent=obstacle?"Simulated obstacle ahead":"Obstacle cleared";
+}
+function updateAutoDrive() {
+  const cap=capEnabled?crawlCap:100;
+  const target=Math.min(12,cap*0.65);
+  if(obstacle && obstacle.distance<12) {
+    throttle=0; brake=100;
+    document.getElementById("footStatus").textContent="AUTO: Obstacle stop";
+  } else {
+    brake=0; throttle=Math.min(cap,Math.max(0,(target-virtualSpeed)*5+3));
+    document.getElementById("footStatus").textContent="AUTO: Driving";
+  }
+  autoPhase+=Math.abs(virtualSpeed)*0.001;
+  steer=12*Math.sin(autoPhase);
+  updateSteerUI(); updatePedalUI();
+}
 function simLoop() {
   updateSimPhysics();
   updateAudio();
   roadDistance += virtualSpeed * 0.035;
+  if(obstacle && !document.hidden) obstacle.distance=Math.max(0,obstacle.distance-Math.abs(virtualSpeed)*0.025);
   drawSimCanvas();
   requestAnimationFrame(simLoop);
 }
@@ -670,6 +726,7 @@ function simLoop() {
 // Watchdog when page hidden/backgrounded
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    disengageAuto();
     throttle = 0; brake = 0; steer = 0;
     updatePedalUI(); updateSteerUI(); updateReadyUI();
     publishDriveState(true);
