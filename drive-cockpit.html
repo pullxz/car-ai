@@ -114,6 +114,30 @@
 #signalHud{position:absolute;top:36px;left:0;right:0;text-align:center;color:#4ade80;font-size:24px;font-weight:bold;pointer-events:none;text-shadow:0 1px 4px black}
 @media(max-height:550px){.deck{min-height:120px}.wheel-wrap{width:100px;height:100px}.pedal{height:105px}.cam-view{min-height:70px}.top-bar{min-height:36px}.sound-controls button{min-height:36px}}
 </style>
+<style>
+/* Compact cockpit: camera stays visible above settings and driving controls. */
+.top-bar { min-height:42px; }
+.top-bar button { min-height:36px; }
+.type-select,.sound-controls,.quick-controls { display:none; }
+#cameraControls { display:none; }
+#cameraControls button { min-height:30px; padding:3px 6px; font-size:11px; }
+#viewUNDER,#viewWHEEL,#cameraPower,#linkPower { display:none !important; }
+.cam-view { flex:1 1 0; min-height:95px; }
+.deck { flex:0 0 auto; min-height:145px; padding:5px 10px; }
+.wheel-wrap { width:125px; height:125px; }
+.pedal { height:125px; width:64px; }
+.mid-strip { flex-wrap:nowrap; }
+#settingsModal { position:relative; inset:auto; flex:0 0 auto; padding:4px 6px; background:#111827; z-index:10; }
+#settingsModal .modal-box { max-width:none; max-height:32dvh; overflow:auto; padding:7px; }
+#settingsModal h2 { font-size:13px; margin:0; }
+#settingsModal .modal-box label { margin:3px 0 1px; }
+#settingsModal .modal-box input,#settingsModal .modal-box select { padding:5px; }
+#settingsModal .type-select,#settingsModal .sound-controls,#settingsModal .quick-controls { display:flex; flex-wrap:wrap; padding:3px; position:static; }
+#settingsModal button { min-height:32px; font-size:11px; padding:4px; }
+#settingsModal .modal-actions { margin-top:4px; }
+#settingsModal .quick-controls button,#settingsModal .sound-controls button { position:static; }
+@media(max-height:550px){.deck{min-height:105px}.wheel-wrap{width:95px;height:95px}.pedal{height:95px}.cam-view{min-height:65px}#settingsModal .modal-box{max-height:28dvh}}
+</style>
 </head>
 <body>
 
@@ -134,7 +158,7 @@
 <button id="rightBtn" onclick="toggleSignal('right')">RIGHT ▶</button>
 <button id="muteBtn" onclick="toggleMute()">MUTE OFF</button>
 </div>
-<div class="quick-controls"><button id="autoDriveBtn" onclick="toggleAutoDrive()">AUTO DRIVE OFF</button><button onclick="spawnObstacle()">ADD / CLEAR OBSTACLE</button></div>
+<div class="quick-controls"><button id="autoDriveBtn" onclick="toggleAutoDrive()">AUTO DRIVE OFF</button></div>
 <div class="quick-controls" id="cameraControls" aria-label="Simulated camera views" style="flex-wrap:wrap">
 <button onclick="setView('FRONT')" id="viewFRONT">FRONT</button><button onclick="setView('BACK')" id="viewBACK">BACK</button><button onclick="setView('LEFT')" id="viewLEFT">LEFT</button><button onclick="setView('RIGHT')" id="viewRIGHT">RIGHT</button><button onclick="setView('UNDER')" id="viewUNDER">UNDER</button><button onclick="setView('WHEEL')" id="viewWHEEL">WHEEL</button>
 <button id="cameraPower" onclick="toggleCameraPower()">CAM ON</button><button id="linkPower" onclick="toggleSimLink()">LINK ON</button></div>
@@ -215,7 +239,7 @@
     <div class="pedal pedal-thr" id="pedalThrottle">
       <div class="pedal-fill" id="fillThrottle"></div>
       <div class="pedal-label">
-        <span>GAS</span>
+        <span>THROTTLE</span>
         <span class="pedal-pct" id="pctThrottle">0%</span>
       </div>
     </div>
@@ -322,7 +346,7 @@ function updateCapUI() {
 
 function updateReadyUI() {
   document.getElementById("readyChip").textContent = emergencyStop ? "🚨 E-STOP" : "UNLOCKED ✅";
-  document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Drive ready. Tap a gear / hold pedals.";
+  document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Simulation ready. Slide throttle; hold brake.";
   document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
 }
 function setCarType(t) {
@@ -438,7 +462,35 @@ function attachHoldPedal(elId, getter, setter, step, decayOnRelease) {
   window.addEventListener("touchend", stop);
 }
 
-attachHoldPedal("pedalThrottle", () => throttle, (v) => { if (v === 0) throttle = 0; else setThrottle(v); }, 7, true);
+// Position-based simulated throttle: no timer and no increase while held.
+const throttleSlider = document.getElementById("pedalThrottle");
+let throttlePointer = null;
+function slideThrottle(e) {
+  const rect = throttleSlider.getBoundingClientRect();
+  const value = Math.round(100 * Math.max(0, Math.min(1, (rect.bottom-e.clientY)/rect.height)));
+  setThrottle(value);
+}
+throttleSlider.setAttribute("role","slider");
+throttleSlider.setAttribute("aria-label","Simulated throttle");
+throttleSlider.setAttribute("aria-valuemin","0");
+throttleSlider.setAttribute("aria-valuemax","100");
+throttleSlider.tabIndex=0;
+throttleSlider.addEventListener("pointerdown",e=>{
+  if(emergencyStop || !simLink || !cameraOn || brakeLocked || throttlePointer!==null) return;
+  e.preventDefault(); throttlePointer=e.pointerId;
+  throttleSlider.setPointerCapture(e.pointerId); slideThrottle(e);
+});
+throttleSlider.addEventListener("pointermove",e=>{
+  if(e.pointerId===throttlePointer) slideThrottle(e);
+});
+function endThrottle(e) { if(e.pointerId===throttlePointer) throttlePointer=null; }
+throttleSlider.addEventListener("pointerup",endThrottle);
+throttleSlider.addEventListener("pointercancel",e=>{endThrottle(e); if(!emergencyStop) {throttle=0;updatePedalUI();}});
+throttleSlider.addEventListener("lostpointercapture",endThrottle);
+throttleSlider.addEventListener("keydown",e=>{
+  if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key) || emergencyStop || !simLink || !cameraOn || brakeLocked) return;
+  e.preventDefault(); setThrottle(e.key==="Home"?0:e.key==="End"?100:throttle+(e.key==="ArrowUp"?5:-5));
+});
 attachHoldPedal("pedalBrake", () => brake, (v) => setBrake(v), 9, true);
 
 function updateBrakeLockUI() {
@@ -459,7 +511,7 @@ function toggleCap() {
   updateCapUI(); updatePedalUI();
 }
 function setThrottle(v) {
-  if (emergencyStop || !simLink) return;
+  if (emergencyStop || !simLink || !cameraOn || brakeLocked) return;
   disengageAuto();
   throttle = Math.max(0, Math.min(capEnabled ? crawlCap : 100, v));
   if (throttle > 0 && !brakeLocked) brake = 0;
@@ -479,6 +531,7 @@ function setBrake(v) {
 function updatePedalUI() {
   document.getElementById("fillThrottle").style.height = throttle + "%";
   document.getElementById("pctThrottle").textContent = Math.round(throttle) + "%";
+  document.getElementById("pedalThrottle").setAttribute("aria-valuenow",String(Math.round(throttle)));
 
   document.getElementById("fillBrake").style.height = brake + "%";
   document.getElementById("pctBrake").textContent = Math.round(brake) + "%";
@@ -745,7 +798,7 @@ function safeSimStop(reason) {
   document.getElementById("footStatus").textContent=reason+" — simulation stopped";
 }
 function setView(view) {
-  if(!["FRONT","BACK","LEFT","RIGHT","UNDER","WHEEL"].includes(view)) return;
+  if(!["FRONT","BACK","LEFT","RIGHT"].includes(view)) return;
   cameraView=view;
   if(view!=="FRONT" && autoDrive) safeSimStop("Front view changed");
   updateCameraUI();
@@ -905,6 +958,32 @@ function updateAudio() {
 document.addEventListener("pointerdown",audioStart,{passive:true});
 document.addEventListener("keydown",audioStart);
 document.getElementById("hornBtn").addEventListener("click",horn);
+// Rehome secondary controls into the compact settings drawer.
+const drawer=document.getElementById("settingsModal");
+const drawerBox=drawer.querySelector(".modal-box");
+const drawerHeading=drawerBox.querySelector("h2");
+const closeDrawer=document.createElement("button");
+closeDrawer.textContent="✕ Close settings";
+closeDrawer.className="btn-gray";
+closeDrawer.onclick=closeSettings;
+drawerHeading.after(closeDrawer);
+const typeControls=document.querySelector(".type-select");
+const soundControls=document.querySelector(".sound-controls");
+const autoControls=document.querySelector(".quick-controls");
+const gearGroup=document.querySelector(".gear-group");
+const quickSafety=document.querySelector(".quick-controls:not(#cameraControls):last-of-type");
+drawerHeading.after(typeControls,soundControls,autoControls);
+const cameraControls=document.getElementById("cameraControls");
+const camRow=document.querySelector(".cam-switch-row");
+["FRONT","BACK","LEFT","RIGHT"].forEach(v=>camRow.appendChild(document.getElementById("view"+v)));
+drawerBox.append(cameraControls);
+const cameraPower=document.getElementById("cameraPower"), linkPower=document.getElementById("linkPower");
+drawerBox.append(cameraPower,linkPower);
+const brakeLock=document.getElementById("brakeLockBtn"), capButton=document.getElementById("capBtn");
+const oldQuick=brakeLock.parentElement;
+drawerBox.append(brakeLock,capButton); oldQuick.remove();
+drawerBox.insertBefore(gearGroup,drawerHeading.nextSibling);
+document.querySelector(".cam-view").after(drawer);
 loadCfg();
 updateCameraUI(); autoUI();
 updateGearUI();
