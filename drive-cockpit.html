@@ -103,6 +103,12 @@
 #pinModal input {font-size:24px;text-align:center;min-height:48px}
 #pinModal button {min-height:48px;font-size:16px}
 #pinError {color:#fca5a5;text-align:center;margin-top:8px}
+#pinModal {touch-action:manipulation}
+#pinModal .pin-keys {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+#pinModal .pin-keys button {background:#334155;color:white;border:1px solid #64748b;border-radius:9px;min-height:42px;font-size:22px;font-weight:bold;touch-action:manipulation}
+#pinModal .pin-keys button:active {background:#0284c7}
+#pinModal .modal-box {max-height:95dvh;overflow-y:auto}
+
 </style>
 </head>
 <body>
@@ -215,7 +221,21 @@
 <form id="pinForm" class="modal-box">
 <h2 id="pinTitle">🔒 Unlock Drive Cockpit</h2>
 <label for="unlockPin">Enter your PIN (default 1234)</label>
-<input id="unlockPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>
+<input id="unlockPin" type="password" readonly inputmode="none" maxlength="6" autocomplete="off" aria-label="PIN entered" placeholder="PIN">
+<div class="pin-keys" aria-label="Numeric PIN keypad">
+<button type="button" data-pin-key="1">1</button>
+<button type="button" data-pin-key="2">2</button>
+<button type="button" data-pin-key="3">3</button>
+<button type="button" data-pin-key="4">4</button>
+<button type="button" data-pin-key="5">5</button>
+<button type="button" data-pin-key="6">6</button>
+<button type="button" data-pin-key="7">7</button>
+<button type="button" data-pin-key="8">8</button>
+<button type="button" data-pin-key="9">9</button>
+<button type="button" data-pin-key="Clear">Clear</button>
+<button type="button" data-pin-key="0">0</button>
+<button type="button" data-pin-key="⌫">⌫</button>
+</div>
 <div id="pinError" role="alert"></div>
 <div class="modal-actions"><button class="btn-green" type="submit">Unlock</button><button class="btn-gray" type="button" onclick="closePinDialog()">Cancel</button></div>
 </form></div>
@@ -350,18 +370,28 @@ function promptPinUnlock() {
  document.getElementById("pinError").textContent="";
  field.value="";
  document.getElementById("pinModal").classList.add("show");
- field.focus();
+ // Use the on-screen keypad; no native keyboard or popup is required.
 }
 function closePinDialog() { document.getElementById("pinModal").classList.remove("show"); }
 document.getElementById("pinForm").addEventListener("submit",function(e){
  e.preventDefault();
  if(document.getElementById("unlockPin").value.trim()!==USER_PIN){
   document.getElementById("pinError").textContent="Wrong PIN. Try again.";
-  document.getElementById("unlockPin").select(); return;
+  document.getElementById("unlockPin").value=""; return;
  }
  unlocked=true; emergencyLock=false;
  throttle=0; brake=0; steer=0; clutch=0; gear="P";
  closePinDialog(); updateGearUI(); updateSteerUI(); updatePedalUI(); updateLockUI();
+});
+document.querySelectorAll("[data-pin-key]").forEach(function(btn){
+ btn.addEventListener("click",function(){
+  const field=document.getElementById("unlockPin");
+  const k=btn.getAttribute("data-pin-key");
+  document.getElementById("pinError").textContent="";
+  if(k==="Clear") field.value="";
+  else if(k==="⌫") field.value=field.value.slice(0,-1);
+  else if(field.value.length<6) field.value+=k;
+ });
 });
 document.getElementById("topBar").addEventListener("click",function(e){
  if(e.target.closest("button")) return;
@@ -750,6 +780,8 @@ updateSteerUI();
 updatePedalUI();
 connectMQTT();
 simLoop();
+// Show the built-in keypad immediately on startup.
+promptPinUnlock();
 </script>
 </body>
 </html>
