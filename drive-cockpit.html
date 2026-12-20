@@ -70,12 +70,10 @@
   .pedal-fill { width: 100%; height: 0%; transition: height 0.06s linear; }
   .pedal-thr .pedal-fill { background: linear-gradient(to top, #15803d, #4ade80); }
   .pedal-brk .pedal-fill { background: linear-gradient(to top, #b91c1c, #f87171); }
-  .pedal-clt .pedal-fill { background: linear-gradient(to top, #b45309, #fbbf24); }
   .pedal-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
                  justify-content: center; font-size: 11px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }
   .pedal-pct { font-size: 10px; color: #e2e8f0; margin-top: 2px; }
   .pedal:active { border-color: #38bdf8; }
-  .pedal-clt.hidden { display: none; }
 
   /* Tiny status strip at bottom */
   .foot-strip { display: flex; justify-content: space-between; padding: 2px 8px; padding-bottom: calc(2px + env(safe-area-inset-bottom));
@@ -118,10 +116,12 @@
 <div class="top-bar" id="topBar">
   <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
   <span class="chip unlocked" id="readyChip">UNLOCKED ✅</span>
-  <button id="transChip" class="chip" onclick="toggleTransmission()">AUTO</button>
+  <span class="chip">AIV SIM</span>
   <button class="chip purple" onclick="openSettings()">⚙️</button>
 </div>
 
+<div class="type-select"><button id="typeAUTO" onclick="setCarType('AUTO')">AUTO</button><button id="typeCVT" onclick="setCarType('CVT')">CVT</button><button id="typeDCT" onclick="setCarType('DCT')">DCT</button><button id="typeEV" onclick="setCarType('EV')">EV</button><button id="sportBtn" onclick="toggleSport()" hidden>SPORT OFF</button></div>
+<style>.type-select{display:flex;gap:5px;padding:5px 6px;background:#0f172a;flex-shrink:0}.type-select button{flex:1;min-height:40px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:7px;font-weight:bold;touch-action:manipulation}.type-select button.active{background:#15803d;color:white;border-color:#4ade80}.type-select button[hidden]{display:none}</style>
 <!-- Live Camera / Game HUD View -->
 <div class="cam-view">
   <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
@@ -185,15 +185,6 @@
 
   <!-- Hold Pedals (Longer Hold = Higher) -->
   <div class="pedal-zone">
-    <!-- Clutch (hidden in Auto) -->
-    <div class="pedal pedal-clt hidden" id="pedalClutch">
-      <div class="pedal-fill" id="fillClutch"></div>
-      <div class="pedal-label">
-        <span>CLT</span>
-        <span class="pedal-pct" id="pctClutch">0%</span>
-      </div>
-    </div>
-
     <!-- Brake -->
     <div class="pedal pedal-brk" id="pedalBrake">
       <div class="pedal-fill" id="fillBrake"></div>
@@ -258,20 +249,16 @@ let emergencyStop = false;
 let steer = 0;          // -100..+100
 let throttle = 0;       // 0..100
 let brake = 0;          // 0..100
-let clutch = 0;         // 0..100 (0 = released, 100 = pressed down)
 let gear = "P";
 let crawlCap = 25;
 let capEnabled = true;
 let brakeLocked = false;
 let transmission = "AUTO";
+let sport = false, battery = 100, rpm = 800, simGear = 1, roadDistance = 0;
 
 let virtualSpeed = 0;
 let virtualHeading = 0;
-let stalled = false;
 
-let mqttClient = null; // No network transport in this simulation.
-let driveTopic = "carai/" + ROOM + "/drive";
-let obdTopic = "carai/" + ROOM + "/obd";
 
 let camMode = "sim";
 let phoneStream = null;
@@ -286,33 +273,31 @@ function loadCfg() {
       const c = JSON.parse(raw);
       if (c.room) ROOM = c.room;
       if (c.name) DRIVER_NAME = c.name;
-      if (c.transmission) transmission = c.transmission;
+      if (["AUTO","CVT","DCT","EV"].includes(c.transmission)) transmission = c.transmission;
       if (c.crawlCap) crawlCap = Number(c.crawlCap);
     }
   } catch(e) {}
-  refreshTopics();
   updateTransUI();
   updateCapUI();
   updateReadyUI();
 }
 
-function refreshTopics() {
-  driveTopic = "carai/" + ROOM + "/drive";
-  obdTopic = "carai/" + ROOM + "/obd";
-}
 
 function updateTransUI() {
-  const isManual = transmission === "MANUAL";
-  document.getElementById("transChip").textContent = isManual ? "MANUAL" : "AUTO";
-  document.getElementById("pedalClutch").classList.toggle("hidden", !isManual);
-  if (!isManual) clutch = 0;
-  updatePedalUI();
+  ["AUTO","CVT","DCT","EV"].forEach(t => {
+    const b = document.getElementById("type"+t);
+    b.classList.toggle("active", t === transmission);
+    b.setAttribute("aria-pressed", String(t === transmission));
+  });
+  const b = document.getElementById("sportBtn");
+  b.hidden = transmission !== "DCT"; b.textContent = sport ? "SPORT ON" : "SPORT OFF";
+  b.classList.toggle("active", sport);
 }
 
 function updateCapUI() {
   document.getElementById("hudCap").textContent = capEnabled ? "CAP " + crawlCap + "%" : "CAP OFF";
   document.getElementById("capBtn").textContent = capEnabled ? "CAP " + crawlCap + "% ON" : "CAP OFF (100%)";
-  document.getElementById("footSpeedRpm").textContent = `RPM ${Math.round(800 + throttle*10)} · CAP ${capEnabled ? crawlCap + "%" : "OFF"}`;
+
 }
 
 function updateReadyUI() {
@@ -320,10 +305,16 @@ function updateReadyUI() {
   document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Drive ready. Tap a gear / hold pedals.";
   document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
 }
-function toggleTransmission() {
-  transmission = (transmission === "AUTO") ? "MANUAL" : "AUTO";
-  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, name: DRIVER_NAME, transmission, crawlCap }));
-  updateTransUI();
+function setCarType(t) {
+  if (!["AUTO","CVT","DCT","EV"].includes(t) || t === transmission) return;
+  transmission=t; sport=false; simGear=1; virtualSpeed=0; throttle=0; brakeLocked=false;
+  brake=emergencyStop?100:0; gear="P"; rpm=800;
+  updateTransUI(); updateGearUI(); updateBrakeLockUI(); updatePedalUI();
+  try {localStorage.setItem(CFG_KEY,JSON.stringify({room:ROOM,name:DRIVER_NAME,transmission,crawlCap}));} catch(e){}
+}
+function toggleSport() {
+  if (transmission!=="DCT" || emergencyStop) return;
+  sport=!sport; updateTransUI();
 }
 
 /* ---------- STEERING WHEEL (Rotate by dragging finger) ---------- */
@@ -424,7 +415,6 @@ function attachHoldPedal(elId, getter, setter, step, decayOnRelease) {
 
 attachHoldPedal("pedalThrottle", () => throttle, (v) => { if (v === 0) throttle = 0; else setThrottle(v); }, 7, true);
 attachHoldPedal("pedalBrake", () => brake, (v) => setBrake(v), 9, true);
-attachHoldPedal("pedalClutch", () => clutch, (v) => { clutch = v; updatePedalUI(); publishDriveState(); }, 10, true);
 
 function updateBrakeLockUI() {
   document.getElementById("brakeLockBtn").textContent = brakeLocked ? "BRAKE LOCK ON" : "BRAKE LOCK OFF";
@@ -465,8 +455,6 @@ function updatePedalUI() {
   document.getElementById("fillBrake").style.height = brake + "%";
   document.getElementById("pctBrake").textContent = Math.round(brake) + "%";
 
-  document.getElementById("fillClutch").style.height = clutch + "%";
-  document.getElementById("pctClutch").textContent = Math.round(clutch) + "%";
 }
 
 /* ---------- GEAR & SAFETY ---------- */
@@ -481,7 +469,8 @@ function updateGearUI() {
 function setGear(g) {
   if (emergencyStop) return;
   gear = g;
-  if (g === "P" || g === "N") throttle = 0;
+  if (g === "P") { throttle = 0; virtualSpeed = 0; }
+  if (g === "N") throttle = 0;
   updateGearUI();
   updatePedalUI();
   publishDriveState();
@@ -490,7 +479,7 @@ function setGear(g) {
 function triggerEStop() {
   if (emergencyStop) { emergencyStop = false; brake = 0; updatePedalUI(); updateReadyUI(); return; }
   brakeLocked = false; updateBrakeLockUI();
-  throttle = 0; brake = 100; steer = 0; gear = "P"; clutch = 0; emergencyStop = true;
+  throttle = 0; brake = 100; steer = 0; gear = "P"; emergencyStop = true; virtualSpeed = 0;
   updateGearUI(); updateSteerUI(); updatePedalUI(); updateReadyUI();
   publishDriveState(true);
 }
@@ -532,7 +521,7 @@ async function startPhoneCamera() {
 }
 
 /* ---------- SIMULATION ONLY: NO NETWORK TRANSPORT ---------- */
-function connectMQTT() {
+function showSimulationStatus() {
   document.getElementById("netText").textContent = "SIMULATION ONLY";
   document.getElementById("netDot").className = "dot offline";
 }
@@ -544,19 +533,10 @@ function publishDriveState(isEmergency = false) {
 function updateSimPhysics() {
   if (emergencyStop) { throttle = 0; brake = 100; virtualSpeed = 0; }
 
-  let effThrottle = throttle;
-  stalled = false;
-
-  if (transmission === "MANUAL") {
-    if ((gear === "D" || gear === "R") && clutch > 80 && throttle > 20) {
-      stalled = true;
-      effThrottle = 0;
-    }
-  }
-
+  let effThrottle = brake > 0 || emergencyStop ? 0 : throttle;
   if (gear === "P" || gear === "N") effThrottle = 0;
 
-  const accel = (effThrottle / 100) * 35;
+  const accel = (effThrottle / 100) * (transmission === "EV" ? 49 : transmission === "DCT" && sport ? 45 : 35);
   const decel = (brake / 100) * 80;
 
   if (gear === "D") {
@@ -583,8 +563,21 @@ function updateSimPhysics() {
   }
 
   document.getElementById("hudSpeed").textContent = Math.abs(virtualSpeed).toFixed(0);
-  document.getElementById("footSpeedRpm").textContent =
-    (stalled ? "STALLED · " : "") + `RPM ${Math.round(800 + Math.abs(virtualSpeed)*55 + effThrottle*8)} · CAP ${capEnabled ? crawlCap + "%" : "OFF"}`;
+  const speed=Math.abs(virtualSpeed);
+  if (transmission==="EV") {
+    battery=Math.max(0,battery-effThrottle*0.000002);
+    document.getElementById("footSpeedRpm").textContent="BATTERY "+Math.round(battery)+"% · EV";
+  } else {
+    let target=800+(gear==="P"||gear==="N"?throttle*45:speed*45+effThrottle*12);
+    if(transmission==="CVT") target=800+(gear==="P"||gear==="N"?throttle*45:effThrottle*35+speed*15);
+    if(transmission==="DCT"||transmission==="AUTO") {
+      const old=simGear; simGear=Math.max(1,Math.min(5,Math.floor(speed/(sport?18:13))+1));
+      if(gear==="D") target=800+speed*45/(1+(simGear-1)*0.35)+effThrottle*12;
+      if(old!==simGear) rpm*=0.88;
+    }
+    rpm+=(Math.min(6500,target)-rpm)*(transmission==="DCT"?0.3:0.12);
+    document.getElementById("footSpeedRpm").textContent="RPM "+Math.round(rpm)+" · "+transmission;
+  }
 }
 
 function drawSimCanvas() {
@@ -625,7 +618,7 @@ function drawSimCanvas() {
   // Dashed lane lines moving with speed
   const speedAbs = Math.abs(virtualSpeed);
   const dir = virtualSpeed >= 0 ? 1 : -1;
-  const offset = (Date.now() * 0.008 * (speedAbs + 4) * dir) % 55;
+  const offset = roadDistance % 55;
   ctx.strokeStyle = "#facc15";
   ctx.lineWidth = 5;
   for (let i = 0; i < 7; i++) {
@@ -645,6 +638,7 @@ function drawSimCanvas() {
 
 function simLoop() {
   updateSimPhysics();
+  roadDistance += virtualSpeed * 0.035;
   drawSimCanvas();
   requestAnimationFrame(simLoop);
 }
@@ -652,7 +646,7 @@ function simLoop() {
 // Watchdog when page hidden/backgrounded
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    throttle = 0; brake = 0; steer = 0; clutch = 0;
+    throttle = 0; brake = 0; steer = 0;
     updatePedalUI(); updateSteerUI(); updateReadyUI();
     publishDriveState(true);
   }
@@ -674,19 +668,18 @@ function saveSettings() {
   if (r.length < 4) { alert("Room Key must be at least 4 characters."); return; }
   ROOM = r; DRIVER_NAME = n;
   localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, name: DRIVER_NAME, transmission, crawlCap }));
-  refreshTopics();
   closeSettings();
   updateCapUI();
   updateReadyUI();
   
-  connectMQTT();
+  showSimulationStatus();
 }
 
 loadCfg();
 updateGearUI();
 updateSteerUI();
 updatePedalUI();
-connectMQTT();
+showSimulationStatus();
 simLoop();
 
 </script>
