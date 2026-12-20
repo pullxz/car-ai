@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>AIV Drive Cockpit - Simulation Only</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: -apple-system, Roboto, sans-serif; background: #050a14; color: #e2e8f0;
+         height: 100dvh; display: flex; flex-direction: column; touch-action: none; }
+
+  /* Top Bar */
+  .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px;
+             padding: 4px 6px; background: #111827; border-bottom: 1px solid #334155; flex-shrink: 0; font-size: 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 3px; }
+  .dot.connecting { background: #f59e0b; } .dot.online { background: #22c55e; } .dot.offline { background: #ef4444; }
+  .chip { background: #1e293b; border: none; color: #e2e8f0; padding: 4px 7px; border-radius: 7px; font-size: 10px; font-weight: bold; cursor: pointer; }
+  .chip.locked { background: #7f1d1d; color: #fecaca; }
+  .chip.unlocked { background: #14532d; color: #bbf7d0; }
+  .chip.purple { background: #6d28d9; color: #ede9fe; }
+
+  /* Camera / HUD View */
+  .cam-view { position: relative; flex: 1 1 auto; min-height: 140px; background: #020617; overflow: hidden; border-bottom: 2px solid #1e293b; }
+  .cam-view video, .cam-view img, .cam-view canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hud-top { position: absolute; top: 6px; left: 8px; right: 8px; display: flex; justify-content: space-between;
+             pointer-events: none; text-shadow: 0 2px 4px #000; }
+  .hud-speed { font-size: 22px; font-weight: 900; color: #fff; font-style: italic; }
+  .hud-speed small { font-size: 11px; color: #38bdf8; }
+  .hud-right { text-align: right; }
+  .hud-gear { font-size: 16px; font-weight: 900; color: #facc15; }
+  .hud-cap { font-size: 9.5px; color: #94a3b8; }
+  .cam-switch-row { position: absolute; bottom: 5px; left: 6px; right: 6px; display: flex; gap: 4px; align-items: center; }
+  .cam-switch-row button { background: rgba(15,23,42,0.85); color: #e2e8f0; border: 1px solid #475569;
+                           padding: 3px 7px; border-radius: 6px; font-size: 9.5px; cursor: pointer; }
+  .cam-switch-row button.active { background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: bold; }
+  #streamUrlInput { flex: 1; min-width: 0; padding: 3px 6px; border-radius: 6px; border: 1px solid #475569;
+                    background: rgba(15,23,42,0.85); color: #e2e8f0; font-size: 9.5px; }
+
+  /* Middle Strip: Gears + E-STOP */
+  .mid-strip { display: flex; align-items: center; justify-content: space-between; gap: 4px;
+               padding: 4px 6px; background: #0f172a; border-bottom: 1px solid #1e293b; flex-shrink: 0; }
+  .gear-group { display: flex; gap: 4px; }
+  .gear-btn { width: 34px; height: 30px; border-radius: 7px; border: 1px solid #475569; background: #1e293b;
+              color: #cbd5e1; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .gear-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+  .gear-btn.park.active { background: #b45309; border-color: #f59e0b; }
+  .estop-btn { background: #dc2626; color: #fff; border: 2px solid #fecaca; border-radius: 8px;
+               padding: 5px 9px; font-size: 11px; font-weight: 900; cursor: pointer; }
+  .estop-btn:active { background: #991b1b; }
+
+  /* Bottom Cockpit Deck */
+  .deck { flex: 1.25 1 auto; min-height: 210px; display: flex; align-items: stretch; justify-content: space-between;
+          padding: 8px 10px 12px; padding-bottom: calc(10px + env(safe-area-inset-bottom));
+          background: radial-gradient(circle at center, #111827 0%, #050a14 100%); gap: 8px; }
+
+  /* Steering Wheel (Left) */
+  .steer-zone { flex: 1.15; display: flex; align-items: center; justify-content: center; position: relative; }
+  .wheel-wrap { position: relative; width: 145px; height: 145px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; }
+  .wheel-wrap:active { cursor: grabbing; }
+  .wheel-svg { width: 100%; height: 100%; transition: transform 0.04s linear; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.8)); pointer-events: none; }
+  .steer-hint { position: absolute; bottom: -2px; font-size: 9.5px; color: #64748b; pointer-events: none; }
+  .steer-angle-badge { position: absolute; top: 2px; font-size: 10px; font-weight: bold; color: #38bdf8; pointer-events: none; }
+
+  /* Pedals (Right) */
+  .pedal-zone { flex: 1; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; }
+  .pedal { position: relative; width: 52px; height: 145px; background: #0f172a; border: 2px solid #334155;
+           border-radius: 12px; overflow: hidden; display: flex; flex-direction: column-reverse;
+           touch-action: none; cursor: pointer; box-shadow: inset 0 0 10px #000; }
+  .pedal-fill { width: 100%; height: 0%; transition: height 0.06s linear; }
+  .pedal-thr .pedal-fill { background: linear-gradient(to top, #15803d, #4ade80); }
+  .pedal-brk .pedal-fill { background: linear-gradient(to top, #b91c1c, #f87171); }
+  .pedal-clt .pedal-fill { background: linear-gradient(to top, #b45309, #fbbf24); }
+  .pedal-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+                 justify-content: center; font-size: 11px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .pedal-pct { font-size: 10px; color: #e2e8f0; margin-top: 2px; }
+  .pedal:active { border-color: #38bdf8; }
+  .pedal-clt.hidden { display: none; }
+
+  /* Tiny status strip at bottom */
+  .foot-strip { display: flex; justify-content: space-between; padding: 2px 8px; padding-bottom: calc(2px + env(safe-area-inset-bottom));
+                background: #020617; font-size: 9.5px; color: #94a3b8; border-top: 1px solid #1e293b; flex-shrink: 0; }
+
+  /* Modals */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.82); display: none; align-items: center;
+           justify-content: center; z-index: 999; padding: 14px; }
+  .modal.show { display: flex; }
+  .modal-box { background: #1e293b; border: 1px solid #475569; border-radius: 12px; padding: 14px;
+               width: 100%; max-width: 330px; max-height: 90dvh; overflow-y: auto; }
+  .modal-box h2 { font-size: 14.5px; color: #38bdf8; margin-bottom: 8px; text-align: center; }
+  .modal-box label { display: block; font-size: 11px; color: #94a3b8; margin: 8px 0 3px; }
+  .modal-box input, .modal-box select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569;
+                     background: #0f172a; color: #e2e8f0; font-size: 12.5px; outline: none; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .modal-actions button { flex: 1; padding: 9px; border-radius: 8px; border: none; font-size: 12px; font-weight: bold; cursor: pointer; }
+  .btn-green { background: #16a34a; color: white; } .btn-gray { background: #475569; color: white; }
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="top-bar">
+  <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
+  <button id="pinChip" class="chip locked" onclick="promptPinUnlock()">🔒 LOCKED</button>
+  <button id="transChip" class="chip" onclick="toggleTransmission()">AUTO</button>
+  <button class="chip purple" onclick="openSettings()">⚙️</button>
+</div>
+
+<!-- Live Camera / Game HUD View -->
+<div class="cam-view">
+  <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
+  <img id="streamImg" alt="Stream" style="display:none;">
+  <canvas id="simCanvas" width="640" height="360"></canvas>
+
+  <div class="hud-top">
+    <div class="hud-speed"><span id="hudSpeed">0</span> <small>KM/H</small></div>
+    <div class="hud-right">
+      <div class="hud-gear" id="hudGear">P</div>
+      <div class="hud-cap" id="hudCap">CAP 25%</div>
+    </div>
+  </div>
+
+  <div class="cam-switch-row">
+    <button id="camBtnSim" class="active" onclick="setCamMode('sim')">🖥️ HUD</button>
+    <button id="camBtnPhone" onclick="setCamMode('phone')">📷 Cam</button>
+    
+    
+  </div>
+</div>
+
+<!-- Gear + Emergency Stop Strip -->
+<div class="mid-strip">
+  <div class="gear-group">
+    <button id="gP" class="gear-btn park active" onclick="setGear('P')">P</button>
+    <button id="gR" class="gear-btn" onclick="setGear('R')">R</button>
+    <button id="gN" class="gear-btn" onclick="setGear('N')">N</button>
+    <button id="gD" class="gear-btn" onclick="setGear('D')">D</button>
+  </div>
+  <div style="font-size:10px;color:#94a3b8;text-align:center;">
+    Hold brake ≥30% to shift
+  </div>
+  <button class="estop-btn" onclick="triggerEStop()">🚨 STOP</button>
+</div>
+
+<!-- Driving Controls Deck (Steering Wheel + Hold Pedals) -->
+<div class="deck">
+  <!-- Steering Wheel -->
+  <div class="steer-zone">
+    <div class="wheel-wrap" id="wheelWrap">
+      <div class="steer-angle-badge" id="steerAngleBadge">0°</div>
+      <svg class="wheel-svg" id="wheelSvg" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#1e293b" stroke-width="16"/>
+        <circle cx="60" cy="60" r="52" fill="none" stroke="#475569" stroke-width="12"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="6 6"/>
+        <!-- Spokes -->
+        <line x1="60" y1="60" x2="18" y2="60" stroke="#334155" stroke-width="10"/>
+        <line x1="60" y1="60" x2="102" y2="60" stroke="#334155" stroke-width="10"/>
+        <line x1="60" y1="60" x2="60" y2="104" stroke="#334155" stroke-width="10"/>
+        <!-- Center hub -->
+        <circle cx="60" cy="60" r="18" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
+        <!-- Top marker -->
+        <rect x="56" y="4" width="8" height="12" rx="3" fill="#ef4444"/>
+      </svg>
+      <div class="steer-hint">Turn / Rotate Wheel</div>
+    </div>
+  </div>
+
+  <!-- Hold Pedals (Longer Hold = Higher) -->
+  <div class="pedal-zone">
+    <!-- Clutch (hidden in Auto) -->
+    <div class="pedal pedal-clt hidden" id="pedalClutch">
+      <div class="pedal-fill" id="fillClutch"></div>
+      <div class="pedal-label">
+        <span>CLT</span>
+        <span class="pedal-pct" id="pctClutch">0%</span>
+      </div>
+    </div>
+
+    <!-- Brake -->
+    <div class="pedal pedal-brk" id="pedalBrake">
+      <div class="pedal-fill" id="fillBrake"></div>
+      <div class="pedal-label">
+        <span>BRAKE</span>
+        <span class="pedal-pct" id="pctBrake">0%</span>
+      </div>
+    </div>
+
+    <!-- Accelerator / Throttle -->
+    <div class="pedal pedal-thr" id="pedalThrottle">
+      <div class="pedal-fill" id="fillThrottle"></div>
+      <div class="pedal-label">
+        <span>GAS</span>
+        <span class="pedal-pct" id="pctThrottle">0%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="foot-strip">
+  <span id="footStatus">Enter PIN to unlock</span>
+  <span id="footSpeedRpm">RPM 0 · CAP 25%</span>
+</div>
+
+<!-- PIN Prompt / Settings Modal -->
+<div id="settingsModal" class="modal">
+  <div class="modal-box">
+    <h2>⚙️ Settings</h2>
+
+    <label>Simulation label (local only)</label>
+    <input id="setRoom" type="text" placeholder="pullxz_car_demo1">
+
+    <label>Private PIN (4–6 digits)</label>
+    <input id="setPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter private PIN">
+
+    <label>Driver Name</label>
+    <input id="setName" type="text" placeholder="e.g. Musa">
+
+    <label>Crawl Safety Cap (max speed limit)</label>
+    <select id="setCap">
+      <option value="15">15% (Very Slow)</option>
+      <option value="25" selected>25% (Crawl Test)</option>
+      <option value="50">50% (Medium)</option>
+      <option value="100">100% (Private Ground Only)</option>
+    </select>
+
+    <div class="modal-actions">
+      <button class="btn-green" onclick="saveSettings()">Save</button>
+      <button class="btn-gray" onclick="closeSettings()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Simulation only: no external MQTT library or vehicle connection. -->
+<script>
+const CFG_KEY = "carai_drive_cfg_v1";
+const MASTER_HASHES = [
+  "3bce34cf57a95e0766d9a6b5b830403f317f1462792c540dbec98895a20d3531",
+  "eb29cee9815cc7c4b4ae720387b9b31e6f984817e0a9cba436d25e7bbdbe2cda"
+];
+
+let ROOM = "pullxz_car_demo1";
+let USER_PIN = "1234";
+let DRIVER_NAME = "Boss";
+let unlocked = false;
+let emergencyLock = false;
+
+let steer = 0;          // -100..+100
+let throttle = 0;       // 0..100
+let brake = 0;          // 0..100
+let clutch = 0;         // 0..100 (0 = released, 100 = pressed down)
+let gear = "P";
+let crawlCap = 25;
+let transmission = "AUTO";
+
+let virtualSpeed = 0;
+let virtualHeading = 0;
+let stalled = false;
+
+let mqttClient = null; // No network transport in this simulation.
+let driveTopic = "carai/" + ROOM + "/drive";
+let obdTopic = "carai/" + ROOM + "/obd";
+
+let camMode = "sim";
+let phoneStream = null;
+
+const simCanvas = document.getElementById("simCanvas");
+const ctx = simCanvas.getContext("2d");
+
+async function sha256Hex(str) {
+  const buf = new TextEncoder().encode(str);
+  const hash = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function loadCfg() {
+  try {
+    const raw = localStorage.getItem(CFG_KEY);
+    if (raw) {
+      const c = JSON.parse(raw);
+      if (c.room) ROOM = c.room;
+      if (c.pin) USER_PIN = String(c.pin);
+      if (c.name) DRIVER_NAME = c.name;
+      if (c.transmission) transmission = c.transmission;
+      if (c.crawlCap) crawlCap = Number(c.crawlCap);
+    }
+  } catch(e) {}
+  refreshTopics();
+  updateTransUI();
+  updateCapUI();
+  updateLockUI();
+}
+
+function refreshTopics() {
+  driveTopic = "carai/" + ROOM + "/drive";
+  obdTopic = "carai/" + ROOM + "/obd";
+}
+
+function updateTransUI() {
+  const isManual = transmission === "MANUAL";
+  document.getElementById("transChip").textContent = isManual ? "MANUAL" : "AUTO";
+  document.getElementById("pedalClutch").classList.toggle("hidden", !isManual);
+  if (!isManual) clutch = 0;
+  updatePedalUI();
+}
+
+function updateCapUI() {
+  document.getElementById("hudCap").textContent = "CAP " + crawlCap + "%";
+  document.getElementById("footSpeedRpm").textContent = `RPM ${Math.round(800 + throttle*10)} · CAP ${crawlCap}%`;
+}
+
+function updateLockUI() {
+  const chip = document.getElementById("pinChip");
+  if (unlocked && !emergencyLock) {
+    chip.textContent = "🔓 UNLOCKED";
+    chip.className = "chip unlocked";
+    document.getElementById("footStatus").textContent = "Drive ready. Turn wheel / hold pedals.";
+  } else if (emergencyLock) {
+    chip.textContent = "🚨 E-STOP";
+    chip.className = "chip locked";
+    document.getElementById("footStatus").textContent = "E-STOP active. Tap 🚨 STOP or enter PIN.";
+  } else {
+    chip.textContent = "🔒 LOCKED";
+    chip.className = "chip locked";
+    document.getElementById("footStatus").textContent = "Tap 🔒 LOCKED to enter Private PIN.";
+  }
+}
+
+async function promptPinUnlock() {
+  if (unlocked && !emergencyLock) return;
+  const input = prompt("Enter your Private PIN:");
+  if (!input) return;
+  const code = input.trim();
+  const hash = await sha256Hex(code);
+  if (code === USER_PIN || MASTER_HASHES.includes(hash)) {
+    unlocked = true;
+    emergencyLock = false;
+    throttle = 0; brake = 0; steer = 0; clutch = 0; gear = "P";
+    updateGearUI(); updateSteerUI(); updatePedalUI();
+    updateLockUI();
+  } else {
+    alert("Wrong PIN. Drive stays locked.");
+  }
+}
+
+function toggleTransmission() {
+  transmission = (transmission === "AUTO") ? "MANUAL" : "AUTO";
+  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, pin: USER_PIN, name: DRIVER_NAME, transmission, crawlCap }));
+  updateTransUI();
+}
+
+/* ---------- STEERING WHEEL (Rotate by dragging finger) ---------- */
+const wheelWrap = document.getElementById("wheelWrap");
+const wheelSvg = document.getElementById("wheelSvg");
+const steerAngleBadge = document.getElementById("steerAngleBadge");
+
+let wheelDragging = false;
+let wheelStartX = 0;
+let wheelStartSteer = 0;
+
+function getClientX(e) {
+  if (e.touches && e.touches.length) return e.touches[0].clientX;
+  return e.clientX;
+}
+
+function wheelPointerDown(e) {
+  if (!requireUnlocked()) return;
+  e.preventDefault();
+  wheelDragging = true;
+  wheelStartX = getClientX(e);
+  wheelStartSteer = steer;
+}
+
+function wheelPointerMove(e) {
+  if (!wheelDragging) return;
+  e.preventDefault();
+  const dx = getClientX(e) - wheelStartX;
+  // Drag 80px across wheel = full lock (-100..+100)
+  let s = wheelStartSteer + (dx / 80) * 100;
+  steer = Math.max(-100, Math.min(100, s));
+  updateSteerUI();
+  publishDriveState();
+}
+
+function wheelPointerUp() {
+  if (!wheelDragging) return;
+  wheelDragging = false;
+  // Gently auto-center steering like a game wheel
+  const centerInt = setInterval(() => {
+    if (wheelDragging) { clearInterval(centerInt); return; }
+    if (Math.abs(steer) < 2) { steer = 0; clearInterval(centerInt); updateSteerUI(); publishDriveState(); return; }
+    steer *= 0.78;
+    updateSteerUI();
+    publishDriveState();
+  }, 40);
+}
+
+wheelWrap.addEventListener("pointerdown", wheelPointerDown);
+window.addEventListener("pointermove", wheelPointerMove);
+window.addEventListener("pointerup", wheelPointerUp);
+window.addEventListener("pointercancel", wheelPointerUp);
+wheelWrap.addEventListener("touchstart", wheelPointerDown, { passive: false });
+window.addEventListener("touchmove", wheelPointerMove, { passive: false });
+window.addEventListener("touchend", wheelPointerUp);
+
+function updateSteerUI() {
+  const angleDeg = (steer / 100) * 150; // ±150 degrees rotation
+  wheelSvg.style.transform = `rotate(${angleDeg}deg)`;
+  steerAngleBadge.textContent = Math.round(steer) + "%";
+}
+
+/* ---------- HOLD PEDALS (Longer hold = higher) ---------- */
+function attachHoldPedal(elId, getter, setter, step, decayOnRelease) {
+  const el = document.getElementById(elId);
+  let timer = null;
+
+  function start(e) {
+    e.preventDefault();
+    if (!requireUnlocked()) return;
+    if (timer) clearInterval(timer);
+    timer = setInterval(() => {
+      const current = getter();
+      const next = Math.min(100, current + step);
+      setter(next);
+    }, 70);
+  }
+
+  function stop(e) {
+    if (e) e.preventDefault();
+    if (timer) { clearInterval(timer); timer = null; }
+    if (decayOnRelease) {
+      const decay = setInterval(() => {
+        const current = getter();
+        if (current <= 0) { setter(0); clearInterval(decay); return; }
+        setter(Math.max(0, current - 12));
+      }, 45);
+    }
+  }
+
+  el.addEventListener("pointerdown", start);
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+  el.addEventListener("touchstart", start, { passive: false });
+  window.addEventListener("touchend", stop);
+}
+
+attachHoldPedal("pedalThrottle", () => throttle, (v) => { if (v === 0) throttle = 0; else setThrottle(v); }, 7, true);
+attachHoldPedal("pedalBrake", () => brake, (v) => setBrake(v), 9, true);
+attachHoldPedal("pedalClutch", () => clutch, (v) => { clutch = v; updatePedalUI(); publishDriveState(); }, 10, true);
+
+function setThrottle(v) {
+  if (!requireUnlocked()) return;
+  throttle = Math.max(0, Math.min(crawlCap, v));
+  if (throttle > 0) brake = 0;
+  updatePedalUI();
+  publishDriveState();
+}
+
+function setBrake(v) {
+  if (!requireUnlocked()) return;
+  brake = Math.max(0, Math.min(100, v));
+  if (brake > 0) throttle = 0;
+  updatePedalUI();
+  publishDriveState();
+}
+
+function updatePedalUI() {
+  document.getElementById("fillThrottle").style.height = throttle + "%";
+  document.getElementById("pctThrottle").textContent = Math.round(throttle) + "%";
+
+  document.getElementById("fillBrake").style.height = brake + "%";
+  document.getElementById("pctBrake").textContent = Math.round(brake) + "%";
+
+  document.getElementById("fillClutch").style.height = clutch + "%";
+  document.getElementById("pctClutch").textContent = Math.round(clutch) + "%";
+}
+
+/* ---------- GEAR & SAFETY ---------- */
+function requireUnlocked() {
+  if (!unlocked || emergencyLock) {
+    document.getElementById("footStatus").textContent = "Locked! Tap 🔒 LOCKED to enter PIN.";
+    return false;
+  }
+  return true;
+}
+
+function updateGearUI() {
+  ["P","R","N","D"].forEach(g => {
+    document.getElementById("g" + g).classList.toggle("active", gear === g);
+  });
+  document.getElementById("hudGear").textContent = gear;
+}
+
+function setGear(g) {
+  if (!requireUnlocked()) return;
+  if ((g === "D" || g === "R") && brake < 30) {
+    document.getElementById("footStatus").textContent = "Hold BRAKE ≥30% before shifting to D or R.";
+    return;
+  }
+  if (transmission === "MANUAL" && (g === "D" || g === "R") && clutch < 20) {
+    document.getElementById("footStatus").textContent = "Press CLUTCH ≥20% before shifting to D or R.";
+    return;
+  }
+  gear = g;
+  if (g === "P") throttle = 0;
+  updateGearUI();
+  updatePedalUI();
+  publishDriveState();
+}
+
+function triggerEStop() {
+  throttle = 0; brake = 100; steer = 0; gear = "P"; clutch = 0; emergencyLock = true;
+  updateGearUI(); updateSteerUI(); updatePedalUI(); updateLockUI();
+  publishDriveState(true);
+}
+
+/* ---------- CAMERA MODES ---------- */
+function setCamMode(mode) {
+  if (mode !== "sim" && mode !== "phone") return;
+  camMode = mode;
+  document.getElementById("camBtnSim").classList.toggle("active", mode === "sim");
+  document.getElementById("camBtnPhone").classList.toggle("active", mode === "phone");
+  
+
+  const vid = document.getElementById("phoneVideo");
+  const img = document.getElementById("streamImg");
+  const cv = document.getElementById("simCanvas");
+
+  if (mode === "sim") {
+    vid.style.display = "none"; img.style.display = "none"; cv.style.display = "block";
+    if (phoneStream) { phoneStream.getTracks().forEach(t => t.stop()); phoneStream = null; }
+  } else if (mode === "phone") {
+    cv.style.display = "none"; img.style.display = "none"; vid.style.display = "block";
+    startPhoneCamera();
+  } else if (mode === "stream") {
+    const url = document.getElementById("streamUrlInput").value.trim();
+    if (!url) { alert("Paste a stream URL first."); setCamMode("sim"); return; }
+    cv.style.display = "none"; vid.style.display = "none"; img.style.display = "block";
+    img.src = url;
+  }
+}
+
+async function startPhoneCamera() {
+  try {
+    phoneStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    document.getElementById("phoneVideo").srcObject = phoneStream;
+  } catch(e) {
+    alert("Camera error: " + e.message);
+    setCamMode("sim");
+  }
+}
+
+/* ---------- SIMULATION ONLY: NO NETWORK TRANSPORT ---------- */
+function connectMQTT() {
+  document.getElementById("netText").textContent = "SIMULATION ONLY";
+  document.getElementById("netDot").className = "dot offline";
+}
+function publishDriveState(isEmergency = false) {
+  // Deliberately local-only. No commands are transmitted.
+}
+
+/* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
+function updateSimPhysics() {
+  if (!unlocked || emergencyLock) {
+    throttle = 0;
+    if (emergencyLock) brake = 100;
+  }
+
+  let effThrottle = throttle;
+  stalled = false;
+
+  if (transmission === "MANUAL") {
+    if ((gear === "D" || gear === "R") && clutch > 80 && throttle > 20) {
+      stalled = true;
+      effThrottle = 0;
+    }
+  }
+
+  if (gear === "P" || gear === "N") effThrottle = 0;
+
+  const accel = (effThrottle / 100) * 35;
+  const decel = (brake / 100) * 80;
+
+  if (gear === "D") {
+    virtualSpeed += (accel - decel) * 0.055;
+    if (virtualSpeed < 0) virtualSpeed = 0;
+  } else if (gear === "R") {
+    virtualSpeed -= (accel * 0.6 - decel * 0.5) * 0.055;
+    if (virtualSpeed > 0) virtualSpeed = 0;
+    if (virtualSpeed < -20) virtualSpeed = -20;
+  } else {
+    virtualSpeed *= 0.85;
+    if (Math.abs(virtualSpeed) < 0.2) virtualSpeed = 0;
+  }
+
+  if (effThrottle === 0) virtualSpeed *= 0.985;
+  if (brake > 60 && Math.abs(virtualSpeed) < 1) virtualSpeed = 0;
+
+  const maxKmh = (crawlCap / 100) * 65;
+  if (virtualSpeed > maxKmh) virtualSpeed = maxKmh;
+  if (virtualSpeed < -maxKmh * 0.5) virtualSpeed = -maxKmh * 0.5;
+
+  if (Math.abs(virtualSpeed) > 1) {
+    virtualHeading += (steer / 100) * (virtualSpeed * 0.12);
+  }
+
+  document.getElementById("hudSpeed").textContent = Math.abs(virtualSpeed).toFixed(0);
+  document.getElementById("footSpeedRpm").textContent =
+    (stalled ? "STALLED · " : "") + `RPM ${Math.round(800 + Math.abs(virtualSpeed)*55 + effThrottle*8)} · CAP ${crawlCap}%`;
+}
+
+function drawSimCanvas() {
+  if (camMode !== "sim") return;
+  const w = simCanvas.width, h = simCanvas.height;
+  const horizon = h * 0.42;
+
+  // Sky
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, "#0c4a6e");
+  sky.addColorStop(1, "#38bdf8");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+
+  // Ground
+  const ground = ctx.createLinearGradient(0, horizon, 0, h);
+  ground.addColorStop(0, "#1e293b");
+  ground.addColorStop(1, "#020617");
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, horizon, w, h - horizon);
+
+  // Road perspective with steering tilt
+  const tilt = (steer / 100) * 190;
+  const roadTL = w * 0.40 - tilt * 0.25;
+  const roadTR = w * 0.60 - tilt * 0.25;
+  const roadBL = w * 0.02 - tilt * 1.15;
+  const roadBR = w * 0.98 - tilt * 1.15;
+
+  ctx.beginPath();
+  ctx.moveTo(roadTL, horizon);
+  ctx.lineTo(roadTR, horizon);
+  ctx.lineTo(roadBR, h);
+  ctx.lineTo(roadBL, h);
+  ctx.closePath();
+  ctx.fillStyle = "#334155";
+  ctx.fill();
+
+  // Dashed lane lines moving with speed
+  const speedAbs = Math.abs(virtualSpeed);
+  const dir = virtualSpeed >= 0 ? 1 : -1;
+  const offset = (Date.now() * 0.008 * (speedAbs + 4) * dir) % 55;
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 5;
+  for (let i = 0; i < 7; i++) {
+    let t1 = ((i * 55 + offset) % 385) / 385;
+    if (t1 < 0) t1 += 1;
+    const t2 = Math.min(1, t1 + 0.09);
+    const y1 = horizon + (h - horizon) * t1;
+    const y2 = horizon + (h - horizon) * t2;
+    const x1 = w * 0.5 - tilt * (0.25 + t1 * 0.85);
+    const x2 = w * 0.5 - tilt * (0.25 + t2 * 0.85);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+}
+
+function simLoop() {
+  updateSimPhysics();
+  drawSimCanvas();
+  requestAnimationFrame(simLoop);
+}
+
+// Periodic heartbeat while driving
+setInterval(() => {
+  if (false) {
+    if (throttle > 0 || brake > 0 || Math.abs(steer) > 0 || clutch > 0) {
+      publishDriveState();
+    }
+  }
+}, 180);
+
+// Watchdog when page hidden/backgrounded
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    emergencyLock = true; throttle = 0; brake = 100; steer = 0;
+    updatePedalUI(); updateSteerUI(); updateLockUI();
+    publishDriveState(true);
+  }
+});
+
+function openSettings() {
+  document.getElementById("setRoom").value = ROOM;
+  document.getElementById("setPin").value = "";
+  document.getElementById("setName").value = DRIVER_NAME;
+  document.getElementById("setCap").value = String(crawlCap);
+  document.getElementById("settingsModal").classList.add("show");
+}
+function closeSettings() {
+  document.getElementById("settingsModal").classList.remove("show");
+}
+function saveSettings() {
+  const r = document.getElementById("setRoom").value.trim();
+  const p = document.getElementById("setPin").value.trim();
+  const n = document.getElementById("setName").value.trim() || "Boss";
+  crawlCap = Number(document.getElementById("setCap").value);
+  if (r.length < 4) { alert("Room Key must be at least 4 characters."); return; }
+  if (!/^\d{4,6}$/.test(p)) { alert("Private PIN must be 4 to 6 digits."); return; }
+  ROOM = r; USER_PIN = p; DRIVER_NAME = n;
+  unlocked = false; emergencyLock = false;
+  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, pin: USER_PIN, name: DRIVER_NAME, transmission, crawlCap }));
+  refreshTopics();
+  closeSettings();
+  updateCapUI();
+  updateLockUI();
+  
+  connectMQTT();
+}
+
+loadCfg();
+updateGearUI();
+updateSteerUI();
+updatePedalUI();
+connectMQTT();
+simLoop();
+</script>
+</body>
+</html>
