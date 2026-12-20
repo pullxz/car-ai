@@ -141,6 +141,21 @@
 #settingsModal .quick-controls button,#settingsModal .sound-controls button { position:static; }
 @media(max-height:550px){.deck{min-height:105px}.wheel-wrap{width:95px;height:95px}.pedal{height:95px}.cam-view{min-height:65px}#settingsModal .modal-box{max-height:28dvh}}
 </style>
+<style>
+/* Task 26: compact drawer below the camera. */
+#settingsModal { flex:0 1 auto; padding:0 6px; border-bottom:1px solid #475569; }
+#settingsModal .modal-box { position:relative; max-height:30dvh; border-radius:0 0 10px 10px; padding:6px; }
+#settingsModal .modal-box h2 { text-align:left; display:inline-block; margin-right:8px; }
+#settingsModal .modal-box > button.btn-gray { float:right; }
+#settingsModal .type-select, #settingsModal .sound-controls, #settingsModal .quick-controls { clear:both; }
+#settingsModal .modal-box button { min-height:34px; }
+#settingsModal .gear-group { display:flex; margin:4px 0; }
+#settingsModal .gear-btn { min-width:40px; }
+#settingsModal #linkPower { display:none !important; }
+.cam-view { min-height:80px; }
+.cam-view video, .cam-view img, .cam-view canvas { object-fit:contain; }
+.pedal { touch-action:none; }
+</style>
 </head>
 <body>
 
@@ -227,7 +242,7 @@
     </div>
   </div>
 
-  <!-- Hold Pedals (Longer Hold = Higher) -->
+  <!-- Position-based simulated pedals -->
   <div class="pedal-zone">
     <!-- Brake -->
     <div class="pedal pedal-brk" id="pedalBrake">
@@ -349,7 +364,7 @@ function updateCapUI() {
 
 function updateReadyUI() {
   document.getElementById("readyChip").textContent = emergencyStop ? "🚨 E-STOP" : "UNLOCKED ✅";
-  document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Simulation ready. Slide throttle; hold brake.";
+  document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Simulation ready. Slide throttle; slide brake to apply.";
   document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
 }
 function setCarType(t) {
@@ -426,75 +441,50 @@ function updateSteerUI() {
   steerAngleBadge.textContent = Math.round(angleDeg) + "°";
 }
 
-/* ---------- HOLD PEDALS (Longer hold = higher) ---------- */
-function attachHoldPedal(elId, getter, setter, step, decayOnRelease) {
-  const el = document.getElementById(elId);
-  let timer = null;
-
-  function start(e) {
-    e.preventDefault();
-    if (emergencyStop || !simLink) return;
-    disengageAuto();
-    if (timer) clearInterval(timer);
-    const epoch=inputEpoch;
-    timer = setInterval(() => {
-      if(epoch!==inputEpoch || emergencyStop || !simLink || !cameraOn) { clearInterval(timer); timer=null; return; }
-      const current = getter();
-      const next = Math.min(100, current + step);
-      setter(next);
-    }, 70);
-  }
-
-  function stop(e) {
-    if (!timer) return;
-    if (e) e.preventDefault();
-    if (timer) { clearInterval(timer); timer = null; }
-    if (decayOnRelease) {
-      const decay = setInterval(() => {
-        const current = getter();
-        if (current <= 0) { setter(0); clearInterval(decay); return; }
-        setter(Math.max(0, current - 12));
-      }, 45);
-    }
-  }
-
-  el.addEventListener("pointerdown", start);
-  window.addEventListener("pointerup", stop);
-  window.addEventListener("pointercancel", stop);
-  el.addEventListener("touchstart", start, { passive: false });
-  window.addEventListener("touchend", stop);
-}
-
-// Position-based simulated throttle: no timer and no increase while held.
+/* Position-based simulated pedals. No hold-to-increase timer. */
 const throttleSlider = document.getElementById("pedalThrottle");
-let throttlePointer = null;
-function slideThrottle(e) {
-  const rect = throttleSlider.getBoundingClientRect();
-  const value = Math.round(100 * Math.max(0, Math.min(1, (rect.bottom-e.clientY)/rect.height)));
-  setThrottle(value);
+const brakeSlider = document.getElementById("pedalBrake");
+let throttlePointer=null, brakePointer=null;
+function slideValue(el,e) {
+  const rect=el.getBoundingClientRect();
+  return Math.round(100*Math.max(0,Math.min(1,(rect.bottom-e.clientY)/rect.height)));
 }
-throttleSlider.setAttribute("role","slider");
-throttleSlider.setAttribute("aria-label","Simulated throttle");
-throttleSlider.setAttribute("aria-valuemin","0");
-throttleSlider.setAttribute("aria-valuemax","100");
-throttleSlider.tabIndex=0;
-throttleSlider.addEventListener("pointerdown",e=>{
+function slideThrottle(e) { setThrottle(slideValue(throttleSlider,e)); }
+function slideBrake(e) { setBrake(slideValue(brakeSlider,e)); }
+function setupSlider(el,label,down,move,up) {
+  el.setAttribute("role","slider"); el.setAttribute("aria-label",label);
+  el.setAttribute("aria-valuemin","0"); el.setAttribute("aria-valuemax","100");
+  el.setAttribute("aria-orientation","vertical"); el.tabIndex=0;
+  el.addEventListener("pointerdown",down);
+  el.addEventListener("pointermove",move);
+  ["pointerup","pointercancel","lostpointercapture"].forEach(n=>el.addEventListener(n,up));
+}
+setupSlider(throttleSlider,"Simulated throttle",e=>{
   if(emergencyStop || !simLink || !cameraOn || brakeLocked || throttlePointer!==null) return;
   e.preventDefault(); throttlePointer=e.pointerId;
   throttleSlider.setPointerCapture(e.pointerId); slideThrottle(e);
+},e=>{if(e.pointerId===throttlePointer) slideThrottle(e);},e=>{
+  if(e.pointerId!==throttlePointer) return;
+  throttlePointer=null;
+  if(e.type==="pointercancel" && !emergencyStop) setThrottle(0);
 });
-throttleSlider.addEventListener("pointermove",e=>{
-  if(e.pointerId===throttlePointer) slideThrottle(e);
-});
-function endThrottle(e) { if(e.pointerId===throttlePointer) throttlePointer=null; }
-throttleSlider.addEventListener("pointerup",endThrottle);
-throttleSlider.addEventListener("pointercancel",e=>{endThrottle(e); if(!emergencyStop) {throttle=0;updatePedalUI();}});
-throttleSlider.addEventListener("lostpointercapture",endThrottle);
 throttleSlider.addEventListener("keydown",e=>{
-  if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key) || emergencyStop || !simLink || !cameraOn || brakeLocked) return;
+  if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key)||emergencyStop||!simLink||!cameraOn||brakeLocked) return;
   e.preventDefault(); setThrottle(e.key==="Home"?0:e.key==="End"?100:throttle+(e.key==="ArrowUp"?5:-5));
 });
-attachHoldPedal("pedalBrake", () => brake, (v) => setBrake(v), 9, true);
+setupSlider(brakeSlider,"Simulated brake",e=>{
+  if(emergencyStop || brakeLocked || brakePointer!==null) return;
+  e.preventDefault(); brakePointer=e.pointerId;
+  brakeSlider.setPointerCapture(e.pointerId); slideBrake(e);
+},e=>{if(e.pointerId===brakePointer) slideBrake(e);},e=>{
+  if(e.pointerId!==brakePointer) return;
+  brakePointer=null;
+  if(!emergencyStop && !brakeLocked) setBrake(0);
+});
+brakeSlider.addEventListener("keydown",e=>{
+  if(!["ArrowUp","ArrowDown","Home","End"].includes(e.key)||emergencyStop||brakeLocked) return;
+  e.preventDefault(); setBrake(e.key==="Home"?0:e.key==="End"?100:brake+(e.key==="ArrowUp"?5:-5));
+});
 
 function updateBrakeLockUI() {
   document.getElementById("brakeLockBtn").textContent = brakeLocked ? "BRAKE LOCK ON" : "BRAKE LOCK OFF";
@@ -538,6 +528,7 @@ function updatePedalUI() {
 
   document.getElementById("fillBrake").style.height = brake + "%";
   document.getElementById("pctBrake").textContent = Math.round(brake) + "%";
+  document.getElementById("pedalBrake").setAttribute("aria-valuenow",String(Math.round(brake)));
 
 }
 
@@ -982,7 +973,7 @@ const camRow=document.querySelector(".cam-switch-row");
 ["FRONT","BACK","LEFT","RIGHT"].forEach(v=>camRow.appendChild(document.getElementById("view"+v)));
 drawerBox.append(cameraControls);
 const cameraPower=document.getElementById("cameraPower"), linkPower=document.getElementById("linkPower");
-drawerBox.append(cameraPower,linkPower);
+drawerBox.append(cameraPower,linkPower); linkPower.hidden=true; linkPower.style.display="none";
 const brakeLock=document.getElementById("brakeLockBtn"), capButton=document.getElementById("capBtn");
 const oldQuick=brakeLock.parentElement;
 drawerBox.append(brakeLock,capButton); oldQuick.remove();
