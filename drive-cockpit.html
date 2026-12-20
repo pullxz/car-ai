@@ -121,7 +121,10 @@
 .type-select,.sound-controls,.quick-controls { display:none; }
 #cameraControls { display:none; }
 #cameraControls button { min-height:30px; padding:3px 6px; font-size:11px; }
-#viewUNDER,#viewWHEEL,#cameraPower,#linkPower { display:none !important; }
+#viewUNDER,#viewWHEEL { display:none !important; }
+#settingsModal #cameraPower,#settingsModal #linkPower { display:inline-block; padding:6px; margin:3px; border:1px solid #64748b; border-radius:6px; background:#334155; color:white; }
+.cam-switch-row { flex-wrap:wrap; }
+.cam-switch-row button { min-height:26px; }
 .cam-view { flex:1 1 0; min-height:95px; }
 .deck { flex:0 0 auto; min-height:145px; padding:5px 10px; }
 .wheel-wrap { width:125px; height:125px; }
@@ -809,8 +812,8 @@ function updateCameraUI() {
     b.classList.toggle("selected",v===cameraView);
     b.setAttribute("aria-pressed",String(v===cameraView));
   });
-  document.getElementById("cameraPower").textContent=cameraOn?"CAM ON":"CAM OFF";
-  document.getElementById("linkPower").textContent=simLink?"LINK ON":"LINK OFF";
+  document.getElementById("cameraPower").textContent=cameraOn?"SIM CAMERA ON":"SIM CAMERA OFF";
+  document.getElementById("linkPower").textContent=simLink?"SIM LINK ON":"SIM LINK OFF";
   document.getElementById("netText").textContent=simLink?"SIMULATION ONLY":"SIM LINK LOST";
 }
 function toggleCameraPower() {
@@ -962,6 +965,7 @@ document.getElementById("hornBtn").addEventListener("click",horn);
 const drawer=document.getElementById("settingsModal");
 const drawerBox=drawer.querySelector(".modal-box");
 const drawerHeading=drawerBox.querySelector("h2");
+const drawerNote=document.createElement("p"); drawerNote.textContent="Simulation settings • no vehicle connection"; drawerNote.style.cssText="font-size:11px;color:#94a3b8"; drawerHeading.after(drawerNote);
 const closeDrawer=document.createElement("button");
 closeDrawer.textContent="✕ Close settings";
 closeDrawer.className="btn-gray";
