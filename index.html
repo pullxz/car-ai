@@ -100,6 +100,10 @@
   .garage-btns button { flex: 1; padding: 6px; border-radius: 6px; border: none; font-size: 11px; font-weight: bold; cursor: pointer; }
   .btn-load { background: #0284c7; color: white; }
   .btn-del { background: #7f1d1d; color: #fecaca; }
+#setupModal .modal-box {display:flex;flex-direction:column;overflow-y:auto;padding-top:0}
+#setupModal .settings-head {position:sticky;top:0;z-index:2;background:#1e293b;display:flex;align-items:center;justify-content:space-between;min-height:48px;flex-shrink:0}
+#setupModal .settings-head h2 {margin:0}
+#setupModal .settings-x {width:40px;height:40px;border:0;border-radius:8px;background:#475569;color:white;font-size:22px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -261,7 +265,7 @@
 <!-- Setup Modal -->
 <div id="setupModal" class="modal">
   <div class="modal-box">
-    <h2>⚙️ Customer Setup</h2>
+    <div class="settings-head"><h2>⚙️ Customer Setup</h2><button class="settings-x" aria-label="Close setup" onclick="closeSetup()">✕</button></div>
 
     <label>Your Name (AI will call you this)</label>
     <input id="setupName" type="text" placeholder="e.g. Musa">
@@ -461,6 +465,9 @@ function loadCfg() {
       if (c.profile) profile = Object.assign({}, profile, c.profile);
     }
   } catch(e) {}
+  const shared=AIV.getProfile();
+  if(shared){OWNER_NAME=shared.name; ROOM=shared.room;}
+  else AIV.saveProfile(OWNER_NAME,ROOM);
   refreshTopics();
 }
 function refreshTopics() {
@@ -533,6 +540,7 @@ async function saveSetup() {
     await AIV.set(r,pin);
   }
   AIV.lock(); authPin=null; OWNER_NAME=n; ROOM=r;
+  AIV.saveProfile(OWNER_NAME,ROOM);
   localStorage.setItem(CFG_KEY,JSON.stringify({name:OWNER_NAME,room:ROOM,profile}));
   refreshTopics(); closeSetup(); updateUI(); reconnectMQTT();
   aiReply("Setup saved. Enter your private PIN to unlock.");
@@ -652,6 +660,7 @@ function loadCarFromGarage(name) {
     adapter: c.adapter
   };
   ROOM = c.room;
+  AIV.saveProfile(OWNER_NAME,ROOM);
   AIV.lock(); authPin = null;
   authPin = null; // MUST re-enter this car's PIN
   refreshTopics();
@@ -1196,7 +1205,7 @@ function showCockpitSnapshot() {
       "% | Throttle " + Number(v.throttle).toFixed(0) + "% | E-stop " + (v.estop ? "ON" : "OFF");
   } catch(e) { el.textContent = "Cockpit simulation: unavailable."; }
 }
-window.addEventListener("storage", e=>{showCockpitSnapshot(); if(e.key==="aiv_unified_sim_v2"){const v=AIV.read(); if(v.room===ROOM){car.gear=v.gear;car.brake=v.brake;updateUI();}}});
+window.addEventListener("storage", e=>{if(e.key==="aiv_shared_profile_v1"){const p=AIV.getProfile();if(p){OWNER_NAME=p.name;ROOM=p.room;refreshTopics();updateAuthBadge();}} showCockpitSnapshot(); if(e.key==="aiv_unified_sim_v2"){const v=AIV.read(); if(v.room===ROOM){car.gear=v.gear;car.brake=v.brake;updateUI();}}});
 setInterval(showCockpitSnapshot, 2000);
 showCockpitSnapshot();
 loadCfg();
