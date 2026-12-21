@@ -527,7 +527,7 @@ function toggleCap() {
   updateCapUI(); updatePedalUI();
 }
 function setThrottle(v) {
-  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL") return;
+  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||shared.brake==="ON") return;
   if (emergencyStop || !simLink || !cameraOn || brakeLocked) return;
   disengageAuto();
   throttle = Math.max(0, Math.min(capEnabled ? crawlCap : 100, v));
@@ -633,7 +633,7 @@ function showSimulationStatus() {
 }
 function publishDriveState(isEmergency = false) {
   const v=AIV.read();
-  if(AIV.unlocked(v.room) && v.engine==="ON" && v.transmission!=="MANUAL") AIV.write({gear,brake:brake>0?"ON":"OFF",speed:Math.abs(virtualSpeed),throttle,estop:emergencyStop});
+  if(AIV.unlocked(v.room) && v.engine==="ON" && v.transmission!=="MANUAL") AIV.write({gear,speed:Math.abs(virtualSpeed),throttle,estop:emergencyStop});
   // Read-only, same-browser simulation snapshot. No vehicle commands are transmitted.
   try {
     localStorage.setItem("aiv_cockpit_snapshot_v1", JSON.stringify({
@@ -645,7 +645,7 @@ function publishDriveState(isEmergency = false) {
 /* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
 function updateSimPhysics() {
   const shared=AIV.read();
-  if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"){if(autoDrive)disengageAuto(); throttle=0; brake=100; virtualSpeed*=0.90; if(Math.abs(virtualSpeed)<0.2)virtualSpeed=0;}
+  if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||shared.brake==="ON"){if(autoDrive)disengageAuto(); throttle=0; brake=100; virtualSpeed*=0.90; if(Math.abs(virtualSpeed)<0.2)virtualSpeed=0;}
 
   if(autoDrive) updateAutoDrive();
   if (emergencyStop) { throttle = 0; brake = 100; virtualSpeed = 0; }
@@ -855,7 +855,7 @@ function toggleSimLink() {
   updateCameraUI();
 }
 function toggleAutoDrive() {
-  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL") return;
+  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||shared.brake==="ON") return;
   if(autoDrive) {disengageAuto(); return;}
   if(emergencyStop || camMode!=="sim" || !cameraOn || !simLink || cameraView!=="FRONT" || wheelDragging) {
     document.getElementById("footStatus").textContent="Auto requires front HUD, camera and sim link ON";
@@ -1027,8 +1027,12 @@ updateSteerUI();
 updatePedalUI();
 showSimulationStatus();
 simLoop();
+const parkingBtn=document.createElement("button");
+parkingBtn.className="btn-gray"; parkingBtn.style.cssText="margin:6px;padding:8px;border-radius:8px";
+document.querySelector(".cam-view").before(parkingBtn);
+parkingBtn.onclick=()=>{const v=AIV.read();if(!AIV.unlocked(v.room)||Math.abs(virtualSpeed)>0.5)return; AIV.write({brake:v.brake==="ON"?"OFF":"ON"});syncUnified();};
 function syncUnified(){
- const v=AIV.read(); transmission=["AUTO","CVT","DCT","EV"].includes(v.transmission)?v.transmission:"AUTO";
+ const v=AIV.read(); parkingBtn.textContent="PARKING BRAKE: "+v.brake+" (tap to toggle)"; transmission=["AUTO","CVT","DCT","EV"].includes(v.transmission)?v.transmission:"AUTO";
  if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL"){
    if(autoDrive)disengageAuto(); throttle=0; brake=100;
  } else if(v.gear && ["P","R","N","D"].includes(v.gear)) { gear=v.gear; }
