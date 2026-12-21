@@ -176,6 +176,7 @@
 </style>
 </head>
 <body>
+<div style="padding:6px 10px"><a href="index.html" style="color:#93c5fd;font-size:14px">← AIV Assistant</a></div>
 
 <!-- Top Bar -->
 <div class="top-bar" id="topBar">
@@ -624,7 +625,12 @@ function showSimulationStatus() {
   document.getElementById("netDot").className = "dot offline";
 }
 function publishDriveState(isEmergency = false) {
-  // Deliberately local-only. No commands are transmitted.
+  // Read-only, same-browser simulation snapshot. No vehicle commands are transmitted.
+  try {
+    localStorage.setItem("aiv_cockpit_snapshot_v1", JSON.stringify({
+      time: Date.now(), speed: Math.abs(virtualSpeed), gear, brake, throttle, estop: emergencyStop
+    }));
+  } catch(e) {}
 }
 
 /* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
@@ -1008,6 +1014,8 @@ updateSteerUI();
 updatePedalUI();
 showSimulationStatus();
 simLoop();
+setInterval(() => publishDriveState(), 2000);
+publishDriveState();
 
 </script>
 </body>
