@@ -117,6 +117,12 @@
   <button class="btn-small setup-btn" onclick="openSetup()">⚙️ Setup</button>
 </div>
 
+<div style="padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+  <a href="drive-cockpit.html" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:bold">🚘 Open Drive Cockpit</a>
+  <span style="font-size:12px">Simulation only</span>
+</div>
+<div id="cockpitSnapshot" style="margin:8px 14px;padding:10px;border:1px solid #64748b;border-radius:8px;font-size:13px">Cockpit simulation: no recent snapshot.</div>
+
 <div class="status-panel">
   <div class="stat"><div class="label" id="l-engine">ENGINE</div><div class="value" id="v-engine">OFF</div></div>
   <div class="stat"><div class="label">DOORS</div><div class="value" id="v-doors">LOCKED</div></div>
@@ -1280,6 +1286,24 @@ micBtn.addEventListener("click", () => {
   else { window.speechSynthesis.cancel(); try { recognition.start(); } catch(e){} }
 });
 
+// Read-only, same-browser simulation snapshot. Never used for authorization or commands.
+function showCockpitSnapshot() {
+  const el = document.getElementById("cockpitSnapshot");
+  try {
+    const raw = localStorage.getItem("aiv_cockpit_snapshot_v1");
+    const v = raw ? JSON.parse(raw) : null;
+    if (!v || !Number.isFinite(v.time) || Date.now() - v.time > 10000 || Date.now() < v.time) {
+      el.textContent = "Cockpit simulation: no recent snapshot.";
+      return;
+    }
+    el.textContent = "Cockpit simulation (read only): " + Number(v.speed).toFixed(1) +
+      " km/h | Gear " + String(v.gear) + " | Brake " + Number(v.brake).toFixed(0) +
+      "% | Throttle " + Number(v.throttle).toFixed(0) + "% | E-stop " + (v.estop ? "ON" : "OFF");
+  } catch(e) { el.textContent = "Cockpit simulation: unavailable."; }
+}
+window.addEventListener("storage", showCockpitSnapshot);
+setInterval(showCockpitSnapshot, 2000);
+showCockpitSnapshot();
 loadCfg();
 updateUI();
 connectMQTT();
