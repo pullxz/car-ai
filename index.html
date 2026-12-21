@@ -486,6 +486,12 @@ function openSetup() {
     document.getElementById("setupFirstPinSection").style.display = "block";
     document.getElementById("setupReturningSection").style.display = "none";
   }
+  document.getElementById("setupRoom").oninput=()=>{
+    const exists=AIV.has(document.getElementById("setupRoom").value.trim());
+    document.getElementById("setupFirstPinSection").style.display=exists?"none":"block";
+    document.getElementById("setupReturningSection").style.display=exists?"block":"none";
+    document.getElementById("setupPinChangeSection").style.display="none";
+  };
   document.getElementById("setupModal").classList.add("show");
 }
 function closeSetup() {
@@ -503,6 +509,7 @@ function showContact() {
 function genRoom() {
   const rnd = Math.random().toString(36).slice(2, 8);
   document.getElementById("setupRoom").value = "car_" + rnd;
+  document.getElementById("setupRoom").dispatchEvent(new Event("input"));
 }
 
 async function confirmPinChange() {
