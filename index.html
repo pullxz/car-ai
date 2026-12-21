@@ -365,25 +365,17 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="aiv-unified.js"></script>
 <script>
 const AUTO_STOP_HARD_CAP_SECONDS = 1200; // 20 minutes max
 const GARAGE_KEY = "carai_universal_garage_v1";
 const CFG_KEY = "carai_customer_cfg_v1";
 
-// SHA-256 hashes of Mechanic Master Codes (plain text NOT stored anywhere)
-const MASTER_HASHES = [
-  "3bce34cf57a95e0766d9a6b5b830403f317f1462792c540dbec98895a20d3531",
-  "eb29cee9815cc7c4b4ae720387b9b31e6f984817e0a9cba436d25e7bbdbe2cda"
-];
-
-async function sha256Hex(str) {
-  const buf = new TextEncoder().encode(str);
-  const hash = await crypto.subtle.digest("SHA-256", buf);
-  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
-let USER_PIN = "1234";
+// [ADMIN RESET VIA SECURE SERVER — NOT IN THIS FILE]
+// Private Secure Connection Only — Public Broker NOT Allowed.
+// TODO: move PIN verification and recovery to a secure server.
+let authPin = null;
+let USER_PIN = null;
 let OWNER_NAME = "Boss";
 let ROOM = "pullxz_car_demo1";
 let CMD_TOPIC = "carai/" + ROOM + "/cmd";
@@ -392,7 +384,6 @@ let OBD_TOPIC = "carai/" + ROOM + "/obd";
 
 let mode = "controller";
 let localSim = true;
-let authPin = null;
 let bridgeSource = "SIMULATOR";
 let client = null;
 let autoStopEnabled = true;
@@ -458,7 +449,8 @@ function loadCfg() {
     const raw = localStorage.getItem(CFG_KEY);
     if (raw) {
       const c = JSON.parse(raw);
-      if (c.pin) USER_PIN = String(c.pin);
+      // Legacy plaintext PIN is not used for authentication.
+      if (c.pin) { delete c.pin; localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
       if (c.name) OWNER_NAME = c.name;
       if (c.room) ROOM = c.room;
       if (c.profile) profile = Object.assign({}, profile, c.profile);
@@ -473,7 +465,7 @@ function refreshTopics() {
 }
 
 function openSetup() {
-  const hasCfg = !!localStorage.getItem(CFG_KEY);
+  const hasCfg = AIV.has(ROOM);
   document.getElementById("setupName").value = OWNER_NAME;
   document.getElementById("setupRoom").value = ROOM;
   document.getElementById("setupFirstPin").value = "";
@@ -509,82 +501,37 @@ function genRoom() {
 }
 
 async function confirmPinChange() {
-  const cur = document.getElementById("setupCurrentPin").value.trim();
-  const nw = document.getElementById("setupNewPin").value.trim();
-
-  if (!/^\d{4,6}$/.test(nw)) {
-    alert("New Private PIN must be 4 to 6 digits (numbers only).");
-    return;
-  }
-
-  const curHash = await sha256Hex(cur);
-  const allowed = (cur === USER_PIN) || MASTER_HASHES.includes(curHash);
-
-  if (!allowed) {
-    alert("PIN change denied. Incorrect Current PIN.");
-    return;
-  }
-
-  USER_PIN = nw;
-  authPin = null;
-  localStorage.setItem(CFG_KEY, JSON.stringify({ name: OWNER_NAME, pin: USER_PIN, room: ROOM, profile: profile }));
-
-  // If currently loaded car exists in Garage, update its PIN too
-  const g = loadGarage();
-  const found = Object.keys(g).find(k => (g[k].room === ROOM));
-  if (found) {
-    g[found].pin = USER_PIN;
-    saveGarage(g);
-  }
-
-  updateAuthBadge();
-  updateUI();
-  document.getElementById("setupCurrentPin").value = "";
-  document.getElementById("setupNewPin").value = "";
-  document.getElementById("setupPinChangeSection").style.display = "none";
-  alert("Private PIN updated successfully.");
-  addMsg("Private PIN updated successfully. Enter your new private PIN to authorize.", "ai");
+  const cur=document.getElementById("setupCurrentPin").value.trim();
+  const nw=document.getElementById("setupNewPin").value.trim();
+  if (!/^\d{4,6}$/.test(nw)) { alert("New PIN must be 4–6 digits."); return; }
+  if (!await AIV.verify(ROOM,cur)) { alert("Incorrect current PIN."); return; }
+  await AIV.set(ROOM,nw); authPin=null; updateAuthBadge();
+  document.getElementById("setupCurrentPin").value="";
+  document.getElementById("setupNewPin").value="";
+  document.getElementById("setupPinChangeSection").style.display="none";
+  alert("PIN changed. Unlock again.");
 }
-
-function saveSetup() {
-  const hasCfg = !!localStorage.getItem(CFG_KEY);
-  const n = document.getElementById("setupName").value.trim() || "Boss";
-  const r = document.getElementById("setupRoom").value.trim() || ROOM;
-
-  if (r.length < 4) {
-    alert("Room key must be at least 4 characters.");
-    return;
+async function saveSetup() {
+  const n=document.getElementById("setupName").value.trim()||"Boss";
+  const r=document.getElementById("setupRoom").value.trim()||ROOM;
+  if(r.length<4){alert("Room key must be at least 4 characters.");return;}
+  if(!AIV.has(r)){
+    const pin=document.getElementById("setupFirstPin").value.trim();
+    if(!/^\d{4,6}$/.test(pin)){alert("Set a 4–6 digit PIN for this car.");return;}
+    await AIV.set(r,pin);
   }
-
-  if (!hasCfg) {
-    const firstPin = document.getElementById("setupFirstPin").value.trim();
-    if (!/^\d{4,6}$/.test(firstPin)) {
-      alert("Please enter a New Private PIN (4 to 6 digits).");
-      return;
-    }
-    USER_PIN = firstPin;
-    authPin = null;
-  }
-
-  OWNER_NAME = n;
-  ROOM = r;
-  localStorage.setItem(CFG_KEY, JSON.stringify({ name: OWNER_NAME, pin: USER_PIN, room: ROOM, profile: profile }));
-  refreshTopics();
-  closeSetup();
-  updateAuthBadge();
-  updateUI();
-  reconnectMQTT();
-  const savedMsg = `Setup saved! Hello ${OWNER_NAME}. Enter your private PIN to authorize.`;
-  addMsg(savedMsg, "ai");
-  speak(savedMsg);
+  AIV.lock(); authPin=null; OWNER_NAME=n; ROOM=r;
+  localStorage.setItem(CFG_KEY,JSON.stringify({name:OWNER_NAME,room:ROOM,profile}));
+  refreshTopics(); closeSetup(); updateUI(); reconnectMQTT();
+  aiReply("Setup saved. Enter your private PIN to unlock.");
 }
-
 function loadGarage() {
-  try { const raw = localStorage.getItem(GARAGE_KEY); return raw ? JSON.parse(raw) : {}; } catch(e) { return {}; }
+  try { const g=JSON.parse(localStorage.getItem(GARAGE_KEY)||"{}");
+    for(const c of Object.values(g)) if(c && c.pin) delete c.pin;
+    localStorage.setItem(GARAGE_KEY,JSON.stringify(g)); return g;
+  } catch(e){return {};}
 }
-function saveGarage(g) {
-  try { localStorage.setItem(GARAGE_KEY, JSON.stringify(g)); } catch(e) {}
-}
+function saveGarage(g){localStorage.setItem(GARAGE_KEY,JSON.stringify(g));}
 
 function openSaveCarModal() {
   document.getElementById("carNameInput").value = "";
@@ -600,7 +547,7 @@ function closeSaveCarModal() {
   document.getElementById("saveCarModal").classList.remove("show");
 }
 
-function saveCarToGarage() {
+async function saveCarToGarage() {
   const name = document.getElementById("carNameInput").value.trim();
   const year = parseInt(document.getElementById("carYearInput").value, 10) || 0;
   const powertrain = document.getElementById("carPowertrainInput").value;
@@ -613,6 +560,8 @@ function saveCarToGarage() {
   if (room.length < 4) { alert("Room Key must be at least 4 characters."); return; }
   if (!/^\d{4,6}$/.test(pin)) { alert("Private PIN for this car must be 4 to 6 digits."); return; }
 
+  await AIV.set(room,pin);
+  authPin=null; updateAuthBadge();
   const g = loadGarage();
   g[name] = {
     name: name,
@@ -622,7 +571,7 @@ function saveCarToGarage() {
     neutralSafetySwitch: false,
     adapter: adapter,
     room: room,
-    pin: pin
+    pinSet: true
   };
   saveGarage(g);
   closeSaveCarModal();
@@ -690,12 +639,12 @@ function loadCarFromGarage(name) {
     adapter: c.adapter
   };
   ROOM = c.room;
-  USER_PIN = String(c.pin);
+  AIV.lock(); authPin = null;
   authPin = null; // MUST re-enter this car's PIN
   refreshTopics();
-  localStorage.setItem(CFG_KEY, JSON.stringify({ name: OWNER_NAME, pin: USER_PIN, room: ROOM, profile: profile }));
+  localStorage.setItem(CFG_KEY, JSON.stringify({ name: OWNER_NAME, room: ROOM, profile: profile }));
 
-  car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.gear = "P"; car.brake = "ON"; car.hood = "CLOSED";
+  car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; car.gear = profile.transmission==="MANUAL"?"N":"P"; car.brake = "ON"; car.hood = "CLOSED";
   car.doors = "LOCKED"; car.rpm = 0; autoStopAt = 0;
   bridgeSource = (profile.adapter === "OBD_GENERIC") ? "OBD_BRIDGE" : "SIMULATOR";
 
@@ -726,7 +675,7 @@ function logEvent(e) {
   if (auditLog.length > 12) auditLog.pop();
 }
 function updateAuthBadge() {
-  if (mode === "car" || authPin === USER_PIN) {
+  if (AIV.unlocked(ROOM)) {
     authBadge.textContent = "PIN: OK ✅"; authBadge.className = "ok";
   } else {
     authBadge.textContent = "PIN: LOCKED"; authBadge.className = "";
@@ -736,6 +685,7 @@ function setNet(state, text) {
   netDot.className = "dot " + state; netText.textContent = text;
 }
 function updateUI() {
+  AIV.write({room:ROOM, engine:car.engine,power:car.power,doors:car.doors,ac:car.ac,transmission:profile.transmission,hood:car.hood});
   const isEV = profile.powertrain === "EV";
   document.getElementById("l-engine").textContent = isEV ? "POWER" : "ENGINE";
   document.getElementById("l-fuel").textContent = isEV ? "BATTERY %" : "FUEL";
@@ -835,7 +785,7 @@ function processCarCommand(raw, pin) {
   const chatReply = handleConversation(cmd);
   if (chatReply) return chatReply;
 
-  if (pin !== USER_PIN) {
+  if (!AIV.unlocked(ROOM)) {
     logEvent("BLOCKED (No/Wrong PIN)");
     return `Security alert, ${OWNER_NAME}: PIN required or incorrect. Say 'pin' followed by your private PIN first.`;
   }
@@ -901,7 +851,7 @@ function processCarCommand(raw, pin) {
     else if (ad.includes("after") || ad.includes("old")) adapter = "AFTERMARKET_OLD_CAR";
     else if (ad.includes("mod") || ad.includes("new") || ad.includes("oem")) adapter = "MODERN_CONNECTED";
     const g = loadGarage();
-    g[name] = { name, year, powertrain, transmission, neutralSafetySwitch: false, adapter, room: ROOM, pin: USER_PIN };
+    g[name] = { name, year, powertrain, transmission, neutralSafetySwitch: false, adapter, room: ROOM, pinSet: true };
     saveGarage(g);
     logEvent("Saved car: " + name);
     return `Car saved in garage: ${name} (${year}, ${powertrain}, ${transmission}, ${adapter}, Room: ${ROOM}).`;
@@ -986,7 +936,7 @@ function processCarCommand(raw, pin) {
   if (cmd.includes("apply brake") || cmd.includes("brake on") || cmd.includes("press brake")) { car.brake = "ON"; updateUI(); return "Parking brake applied."; }
   if (cmd.includes("gear park") || cmd === "park" || cmd.includes("set park")) { car.gear = "P"; updateUI(); return "Gear set to P (Park)."; }
   if (cmd.includes("gear drive") || cmd.includes("set drive") || cmd.includes("gear d")) {
-    if (car.engine === "ON" || car.power === "ON") return "Safety: Cannot set Drive while engine/power ON.";
+    if (car.engine === "ON" || car.power === "ON") return "Use Cockpit for driving gear selection.";
     car.gear = "D"; updateUI(); return "Gear set to D (Drive).";
   }
   if (cmd.includes("gear neutral") || cmd.includes("set neutral")) { car.gear = "N"; updateUI(); return "Gear set to N (Neutral)."; }
@@ -1063,19 +1013,8 @@ function processCarCommand(raw, pin) {
   return `Sorry ${OWNER_NAME}, that is beyond my ability. I am a Car AI and I can only control or check your car. Try saying: start car, stop car, unlock doors, lock doors, turn on AC, status, fuel, battery, or fault.`;
 }
 
-function publishState(replyText) {
-  if (!client || !client.connected) return;
-  client.publish(STATE_TOPIC, JSON.stringify({
-    car: car, profile: profile, reply: replyText || null,
-    autoStopAt: autoStopAt, autoStopEnabled: autoStopEnabled, autoStopSeconds: autoStopSeconds
-  }));
-}
-function toggleSim() {
-  localSim = !localSim;
-  simBtn.textContent = localSim ? "Sim: ON" : "Sim: OFF";
-  simBtn.className = "btn-small " + (localSim ? "sim-on" : "");
-  addMsg(localSim ? "Single-phone Simulator ON." : "Single-phone Simulator OFF.", "ai");
-}
+function publishState(replyText) { /* Simulation only: no network transport. */ }
+function toggleSim() { localSim=true; simBtn.textContent="Sim: ON"; aiReply("Simulation only. Network disconnected."); }
 function toggleRole() {
   mode = (mode === "controller") ? "car" : "controller";
   if (mode === "car") {
@@ -1087,63 +1026,12 @@ function toggleRole() {
   }
   updateAuthBadge();
 }
-function reconnectMQTT() {
-  if (client) { try { client.end(true); } catch(e) {} }
-  connectMQTT();
-}
-function connectMQTT() {
-  setNet("connecting", "Connecting...");
-  client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", {
-    clientId: "carai_" + Math.random().toString(16).slice(2, 10),
-    keepalive: 30, reconnectPeriod: 3000, connectTimeout: 10000
-  });
-  client.on("connect", () => {
-    setNet("online", "Connected 🌐");
-    client.subscribe([CMD_TOPIC, STATE_TOPIC, OBD_TOPIC]);
-    if (mode === "car") publishState(null);
-  });
-  client.on("reconnect", () => setNet("connecting", "Reconnecting..."));
-  client.on("offline", () => setNet("offline", "Offline"));
-  client.on("error", (err) => setNet("offline", "Error: " + err.message));
-
-  client.on("message", (topic, payload) => {
-    let data;
-    try { data = JSON.parse(payload.toString()); } catch(e) { return; }
-
-    if (topic === CMD_TOPIC && mode === "car") {
-      const reply = processCarCommand(data.cmd, data.pin);
-      publishState(reply);
-    }
-    if (topic === STATE_TOPIC && mode === "controller" && !localSim) {
-      if (data.car) { car = data.car; updateUI(); }
-      if (data.profile) { profile = data.profile; updateUI(); }
-      if (typeof data.autoStopEnabled === "boolean") autoStopEnabled = data.autoStopEnabled;
-      if (typeof data.autoStopSeconds === "number") autoStopSeconds = data.autoStopSeconds;
-      if (typeof data.autoStopAt === "number") autoStopAt = data.autoStopAt;
-      updateUI();
-      if (data.reply) { addMsg(data.reply, "ai"); speak(data.reply); }
-    }
-    if (topic === OBD_TOPIC) {
-      bridgeSource = "OBD_BRIDGE";
-      if (profile.adapter === "SIMULATOR") profile.adapter = "OBD_GENERIC";
-      if (typeof data.fuel === "number") car.fuel = data.fuel;
-      if (typeof data.battery === "number") car.battery = data.battery;
-      if (typeof data.temp === "number") car.temp = data.temp;
-      if (typeof data.rpm === "number") {
-        car.rpm = data.rpm;
-        if (data.rpm > 0 && car.engine === "OFF") { car.engine = "ON"; car.power = "ON"; car.ac = "OFF"; }
-        else if (data.rpm === 0 && car.engine === "ON") { car.engine = "OFF"; car.power = "OFF"; car.ac = "OFF"; }
-      }
-      if (data.fault) car.fault = data.fault;
-      logEvent("OBD telemetry received: RPM " + Math.round(car.rpm));
-      updateUI();
-    }
-  });
-}
-
+function reconnectMQTT() { setNet("offline","SIMULATION ONLY"); }
+function connectMQTT() { setNet("offline","SIMULATION ONLY"); }
+// Private Secure Connection Only — Public Broker NOT Allowed.
 // Quick Action helper: checks PIN lock first
 function quickAction(commandText) {
-  if (authPin !== USER_PIN) {
+  if (!AIV.unlocked(ROOM)) {
     aiReply("Enter your Private PIN first.");
     return;
   }
@@ -1151,7 +1039,7 @@ function quickAction(commandText) {
 }
 
 function quickGarage(actionType) {
-  if (authPin !== USER_PIN) {
+  if (!AIV.unlocked(ROOM)) {
     aiReply("Enter your Private PIN first.");
     return;
   }
@@ -1165,7 +1053,7 @@ function quickGarage(actionType) {
 }
 
 function quickSim(state) {
-  if (authPin !== USER_PIN) {
+  if (!AIV.unlocked(ROOM)) {
     aiReply("Enter your Private PIN first.");
     return;
   }
@@ -1182,38 +1070,16 @@ async function sendCommand(raw) {
   const display = maskSensitive(text);
   addMsg(display, "user");
 
-  const pinMatch = text.toLowerCase().match(/^pin\s+(\S+)/);
-  if (pinMatch) {
-    if (pinMatch[1] === USER_PIN) {
-      authPin = USER_PIN; updateAuthBadge();
-      const okText = `PIN accepted, ${OWNER_NAME}. Controller authorized.`;
-      addMsg(okText, "ai"); speak(okText); logEvent("PIN accepted");
-    } else {
-      authPin = null; updateAuthBadge();
-      const badText = "Wrong PIN. Access denied.";
-      addMsg(badText, "ai"); speak(badText); logEvent("Wrong PIN attempt");
-    }
-    return;
+  const pinMatch=text.match(/^pin\s+(\S+)$/i);
+  if(pinMatch){
+    if(!AIV.has(ROOM)){aiReply("Open Setup to create your private PIN first.");return;}
+    const ok=await AIV.unlock(ROOM,pinMatch[1]); authPin=ok?true:null;
+    updateAuthBadge(); aiReply(ok?"PIN accepted. Assistant and Cockpit unlocked.":"Wrong PIN. Access denied."); return;
   }
-
-  const masterMatch = text.toLowerCase().match(/^master\s+(\S+)/);
-  if (masterMatch) {
-    const codeInput = text.split(/\s+/)[1] || "";
-    const codeHash = await sha256Hex(codeInput);
-    if (MASTER_HASHES.includes(codeHash)) {
-      authPin = USER_PIN; updateAuthBadge();
-      const okText = "Mechanic master code accepted. Controller authorized.";
-      addMsg(okText, "ai"); speak(okText); logEvent("Master code accepted");
-    } else {
-      authPin = null; updateAuthBadge();
-      const badText = "Wrong master code. Access denied.";
-      addMsg(badText, "ai"); speak(badText); logEvent("Wrong master code attempt");
-    }
-    return;
-  }
-
-  if (mode === "car") {
-    const reply = processCarCommand(text, USER_PIN);
+  if(/^master\b/i.test(text)){aiReply("Admin reset requires the future secure server.");return;}
+  if(/^lock (aiv|session)$/i.test(text)){AIV.lock();authPin=null;updateAuthBadge();aiReply("AIV locked.");return;}
+  if (false) {
+    const reply = processCarCommand(text, true);
     publishState(reply); addMsg("(Car Unit): " + reply, "ai"); return;
   }
   if (localSim) {
@@ -1221,7 +1087,7 @@ async function sendCommand(raw) {
     updateUI(); addMsg(reply, "ai"); speak(reply); publishState(null); return;
   }
   if (!client || !client.connected) { aiReply("Not connected yet. Wait for Connected 🌐 or turn Sim ON."); return; }
-  client.publish(CMD_TOPIC, JSON.stringify({ cmd: text, pin: authPin }));
+  aiReply("Simulation only.");
 }
 
 function startTelemetryLoop() {
@@ -1301,10 +1167,12 @@ function showCockpitSnapshot() {
       "% | Throttle " + Number(v.throttle).toFixed(0) + "% | E-stop " + (v.estop ? "ON" : "OFF");
   } catch(e) { el.textContent = "Cockpit simulation: unavailable."; }
 }
-window.addEventListener("storage", showCockpitSnapshot);
+window.addEventListener("storage", e=>{showCockpitSnapshot(); if(e.key==="aiv_unified_sim_v2"){const v=AIV.read(); if(v.room===ROOM){car.gear=v.gear;car.brake=v.brake;updateUI();}}});
 setInterval(showCockpitSnapshot, 2000);
 showCockpitSnapshot();
 loadCfg();
+const restored=AIV.read();
+if(restored.room===ROOM){for(const k of ["engine","power","doors","ac","gear","brake","hood"]) if(restored[k]!==undefined) car[k]=restored[k];}
 updateUI();
 connectMQTT();
 startTelemetryLoop();
