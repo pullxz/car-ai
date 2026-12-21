@@ -111,7 +111,7 @@
 
 <div class="net-bar">
   <span><span id="netDot" class="dot connecting"></span><span id="netText">Connecting...</span></span>
-  <span id="authBadge">PIN: LOCKED</span>
+  <button id="authBadge" onclick="toggleAivLock()">PIN: LOCKED</button>
   <button id="simBtn" class="btn-small sim-on" onclick="toggleSim()">Sim: ON</button>
   <button id="roleBtn" class="btn-small" onclick="toggleRole()">Controller</button>
   <button class="btn-small setup-btn" onclick="openSetup()">⚙️ Setup</button>
@@ -560,7 +560,8 @@ async function saveCarToGarage() {
   if (room.length < 4) { alert("Room Key must be at least 4 characters."); return; }
   if (!/^\d{4,6}$/.test(pin)) { alert("Private PIN for this car must be 4 to 6 digits."); return; }
 
-  await AIV.set(room,pin);
+  if(AIV.has(room) && !await AIV.verify(room,pin)){alert("Existing car PIN required for this room.");return;}
+  if(!AIV.has(room)) await AIV.set(room,pin);
   authPin=null; updateAuthBadge();
   const g = loadGarage();
   g[name] = {
@@ -674,6 +675,10 @@ function logEvent(e) {
   auditLog.unshift(t + " - " + e);
   if (auditLog.length > 12) auditLog.pop();
 }
+function toggleAivLock(){
+ if(AIV.unlocked(ROOM)){AIV.lock();authPin=null;updateAuthBadge();aiReply("AIV locked.");}
+ else {textInput.focus();aiReply("Enter: pin followed by your private PIN. Create one in Setup first.");}
+}
 function updateAuthBadge() {
   if (AIV.unlocked(ROOM)) {
     authBadge.textContent = "PIN: OK ✅"; authBadge.className = "ok";
@@ -685,7 +690,7 @@ function setNet(state, text) {
   netDot.className = "dot " + state; netText.textContent = text;
 }
 function updateUI() {
-  AIV.write({room:ROOM, engine:car.engine,power:car.power,doors:car.doors,ac:car.ac,transmission:profile.transmission,hood:car.hood});
+  AIV.write({room:ROOM, engine:car.engine,power:car.power,doors:car.doors,ac:car.ac,transmission:profile.transmission,hood:car.hood,brake:car.brake,gear:car.gear});
   const isEV = profile.powertrain === "EV";
   document.getElementById("l-engine").textContent = isEV ? "POWER" : "ENGINE";
   document.getElementById("l-fuel").textContent = isEV ? "BATTERY %" : "FUEL";
