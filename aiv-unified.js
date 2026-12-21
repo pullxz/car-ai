@@ -10,9 +10,12 @@ window.AIV = (() => {
  const unlocked=(room)=>sessionStorage.getItem(sessionKey)===room;
  const lock=()=>sessionStorage.removeItem(sessionKey);
  const hash=async(pin,salt)=>{const enc=new TextEncoder();const key=await crypto.subtle.importKey("raw",enc.encode(pin),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:enc.encode(salt),iterations:150000,hash:"SHA-256"},key,256);return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join("")};
- const has=room=>!!localStorage.getItem(pinKey+room);
+ // Public demo verifier only (demo PIN 1234). Never use for a real vehicle.
+ const demo={salt:"aiv-demo-v2",hash:"1328930c9dcf534fc7bd00d4252bf4d8d7733d3d48a4f3b403d96658209dbe1c"};
+ const record=room=>{const raw=localStorage.getItem(pinKey+room);return raw?JSON.parse(raw):(room==="pullxz_car_demo1"?demo:null)};
+ const has=room=>!!record(room);
  const set=async(room,pin)=>{if(!/^\d{4,6}$/.test(pin))throw Error("PIN must be 4–6 digits");const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");localStorage.setItem(pinKey+room,JSON.stringify({salt,hash:await hash(pin,salt)}));lock()};
- const verify=async(room,pin)=>{try{const p=JSON.parse(localStorage.getItem(pinKey+room)||"null");return !!p && (await hash(pin,p.salt))===p.hash}catch(e){return false}};
+ const verify=async(room,pin)=>{try{const p=record(room);return !!p && (await hash(pin,p.salt))===p.hash}catch(e){return false}};
  const unlock=async(room,pin)=>{if(!await verify(room,pin))return false;sessionStorage.setItem(sessionKey,room);return true};
  return {read,write,unlocked,lock,has,set,verify,unlock};
 })();
