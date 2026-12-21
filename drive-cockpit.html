@@ -113,6 +113,10 @@
 .sound-controls button.active{background:#15803d}.sound-controls #hornBtn{background:#b45309;flex:1.4}
 #signalHud{position:absolute;top:36px;left:0;right:0;text-align:center;color:#4ade80;font-size:24px;font-weight:bold;pointer-events:none;text-shadow:0 1px 4px black}
 @media(max-height:550px){.deck{min-height:120px}.wheel-wrap{width:100px;height:100px}.pedal{height:105px}.cam-view{min-height:70px}.top-bar{min-height:36px}.sound-controls button{min-height:36px}}
+#settingsModal .modal-box {display:flex;flex-direction:column;padding-top:0}
+#settingsModal .settings-head {position:sticky;top:0;z-index:3;background:#1e293b;display:flex;align-items:center;justify-content:space-between;min-height:46px;flex-shrink:0}
+#settingsModal .settings-x {float:none;width:40px;height:40px;min-height:40px;border:0;border-radius:8px;background:#475569;color:white;font-size:22px;cursor:pointer}
+#settingsModal .modal-actions {flex-shrink:0}
 </style>
 <style>
 /* Compact cockpit: camera stays visible above settings and driving controls. */
@@ -177,7 +181,7 @@
 <script src="aiv-unified.js"></script>
 </head>
 <body>
-<div style="padding:6px 10px"><a href="index.html" style="color:#93c5fd;font-size:14px">← AIV Assistant</a></div>
+<div style="padding:6px 10px"><a id="backAssistant" href="index.html" style="color:#93c5fd;font-size:14px">← Back to Assistant</a> <span id="sharedDriver" style="font-size:12px"></span></div>
 
 <!-- Top Bar -->
 <div class="top-bar" id="topBar">
@@ -292,9 +296,9 @@
 <!-- Settings Modal -->
 <div id="settingsModal" class="modal">
   <div class="modal-box">
-    <h2>⚙️ Settings</h2>
+    <div class="settings-head"><h2>⚙️ Settings</h2><button class="settings-x" aria-label="Close settings" onclick="closeSettings()">✕</button></div>
 
-    <label>Simulation label (local only)</label>
+    <label>Car ID (simulation only)</label>
     <input id="setRoom" type="text" placeholder="pullxz_car_demo1">
 
     <label>Driver Name</label>
@@ -359,6 +363,9 @@ function loadCfg() {
       if (c.crawlCap) crawlCap = Number(c.crawlCap);
     }
   } catch(e) {}
+  const shared=AIV.getProfile();
+  if(shared){ROOM=shared.room; DRIVER_NAME=shared.name;}
+  document.getElementById("sharedDriver").textContent=" · "+DRIVER_NAME+" | "+ROOM;
   updateTransUI();
   updateCapUI();
   updateReadyUI();
@@ -920,8 +927,12 @@ function saveSettings() {
   const n = document.getElementById("setName").value.trim() || "Boss";
   crawlCap = Number(document.getElementById("setCap").value);
   if (r.length < 4) { alert("Room Key must be at least 4 characters."); return; }
+  try { if(r!==ROOM) AIV.renameRoom(ROOM,r); }
+  catch(e){alert(e.message);return;}
   ROOM = r; DRIVER_NAME = n;
-  localStorage.setItem(CFG_KEY, JSON.stringify({ room: ROOM, name: DRIVER_NAME, transmission, crawlCap }));
+  AIV.saveProfile(DRIVER_NAME,ROOM);
+  localStorage.setItem(CFG_KEY, JSON.stringify({ transmission, crawlCap }));
+  document.getElementById("sharedDriver").textContent=" · "+DRIVER_NAME+" | "+ROOM;
   closeSettings();
   updateCapUI();
   updateReadyUI();
@@ -999,10 +1010,10 @@ const drawerBox=drawer.querySelector(".modal-box");
 const drawerHeading=drawerBox.querySelector("h2");
 const drawerNote=document.createElement("p"); drawerNote.textContent="Simulation settings • no vehicle connection"; drawerNote.style.cssText="font-size:11px;color:#94a3b8"; drawerHeading.after(drawerNote);
 const closeDrawer=document.createElement("button");
-closeDrawer.textContent="✕ Close settings";
+closeDrawer.textContent="";
 closeDrawer.className="btn-gray";
 closeDrawer.onclick=closeSettings;
-drawerHeading.after(closeDrawer);
+// Close control is in the sticky settings header.
 const typeControls=document.querySelector(".type-select");
 const soundControls=document.querySelector(".sound-controls");
 const autoControls=document.querySelector(".quick-controls");
@@ -1044,7 +1055,16 @@ function syncUnified(){
  updateTransUI(); updateGearUI(); updatePedalUI(); updateReadyUI();
 }
 syncUnified();
-window.addEventListener("storage",e=>{if(e.key==="aiv_unified_sim_v2")syncUnified();});
+window.addEventListener("storage",e=>{if(e.key==="aiv_shared_profile_v1"){const p=AIV.getProfile();if(p){ROOM=p.room;DRIVER_NAME=p.name;document.getElementById("sharedDriver").textContent=" · "+DRIVER_NAME+" | "+ROOM;}} if(e.key==="aiv_unified_sim_v2")syncUnified();});
+document.getElementById("backAssistant").addEventListener("click",e=>{
+ if(gear!=="P" || Math.abs(virtualSpeed)>0){
+   e.preventDefault();
+   alert("⚠️ Vehicle is moving! You must PARK first before returning to Assistant. Put gear to P or press E-STOP.");
+   return;
+ }
+ safeSimStop("Returning to Assistant"); publishDriveState(true);
+});
+window.addEventListener("pagehide",()=>{safeSimStop("Cockpit closed");publishDriveState(true);});
 setInterval(()=>{syncUnified();publishDriveState();},1000);
 publishDriveState();
 
