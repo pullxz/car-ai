@@ -253,6 +253,11 @@
   <button id="micBtn" class="round-btn">🎤</button>
 </div>
 
+<div id="unlockModal" class="modal"><div class="modal-box">
+<h2>Unlock AIV</h2><label>Customer PIN</label>
+<input id="unlockPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<div class="modal-actions"><button onclick="submitUnlock()">Unlock</button><button onclick="document.getElementById('unlockModal').classList.remove('show')">Cancel</button></div>
+</div></div>
 <!-- Setup Modal -->
 <div id="setupModal" class="modal">
   <div class="modal-box">
@@ -261,7 +266,7 @@
     <label>Your Name (AI will call you this)</label>
     <input id="setupName" type="text" placeholder="e.g. Musa">
 
-    <label>Private Car Room Key (must match Car Unit / ESP32)</label>
+    <label>Car ID (simulation only)</label>
     <input id="setupRoom" type="text" placeholder="e.g. musa_car_2026">
     <button class="btn-small" style="margin-top:5px;background:#0284c7;color:#fff;" onclick="genRoom()">Auto Generate Room Key</button>
 
@@ -295,7 +300,7 @@
     </div>
 
     <div class="modal-actions">
-      <button id="saveSetupBtn" onclick="saveSetup()">Save & Connect</button>
+      <button id="saveSetupBtn" onclick="saveSetup()">Save Simulation Settings</button>
       <button id="closeSetupBtn" onclick="closeSetup()">Cancel</button>
     </div>
   </div>
@@ -677,7 +682,14 @@ function logEvent(e) {
 }
 function toggleAivLock(){
  if(AIV.unlocked(ROOM)){AIV.lock();authPin=null;updateAuthBadge();aiReply("AIV locked.");}
- else {textInput.focus();aiReply("Enter: pin followed by your private PIN. Create one in Setup first.");}
+ else {document.getElementById("unlockPin").value="";document.getElementById("unlockModal").classList.add("show");document.getElementById("unlockPin").focus();}
+}
+async function submitUnlock(){
+ const pin=document.getElementById("unlockPin").value.trim();
+ document.getElementById("unlockPin").value="";
+ const ok=await AIV.unlock(ROOM,pin);authPin=ok?true:null;
+ document.getElementById("unlockModal").classList.remove("show");updateAuthBadge();
+ aiReply(ok?"Assistant and Cockpit unlocked.":"Wrong PIN. Access denied.");
 }
 function updateAuthBadge() {
   if (AIV.unlocked(ROOM)) {
@@ -937,8 +949,8 @@ function processCarCommand(raw, pin) {
   if (cmd.includes("close hood") || cmd.includes("close bonnet")) {
     car.hood = "CLOSED"; logEvent("Hood CLOSED"); updateUI(); return "Hood CLOSED. Remote start allowed.";
   }
-  if (cmd.includes("release brake") || cmd.includes("brake off")) { car.brake = "OFF"; updateUI(); return "Parking brake released."; }
-  if (cmd.includes("apply brake") || cmd.includes("brake on") || cmd.includes("press brake")) { car.brake = "ON"; updateUI(); return "Parking brake applied."; }
+  if (cmd.includes("release brake") || cmd.includes("brake off")) { if(AIV.read().speed>0.5) return "Use Cockpit brake while moving."; car.brake = "OFF"; updateUI(); return "Parking brake released."; }
+  if (cmd.includes("apply brake") || cmd.includes("brake on") || cmd.includes("press brake")) { if(AIV.read().speed>0.5) return "Stop in Cockpit before applying parking brake."; car.brake = "ON"; updateUI(); return "Parking brake applied."; }
   if (cmd.includes("gear park") || cmd === "park" || cmd.includes("set park")) { car.gear = "P"; updateUI(); return "Gear set to P (Park)."; }
   if (cmd.includes("gear drive") || cmd.includes("set drive") || cmd.includes("gear d")) {
     if (car.engine === "ON" || car.power === "ON") return "Use Cockpit for driving gear selection.";
@@ -975,6 +987,11 @@ function processCarCommand(raw, pin) {
     } else {
       return `Engine/Power started, ${OWNER_NAME}. Auto-stop is OFF (service mode). Hard safety cap in 20 minutes max.`;
     }
+  }
+  // Stationary simulated rev (no hardware output)
+  if (cmd.includes("rev")) {
+    if(car.engine!=="ON" || profile.powertrain==="EV" || !["P","N"].includes(car.gear) || car.brake!=="ON" || AIV.read().speed>0.5) return "Rev blocked: engine ON, stationary, P/N and parking brake required.";
+    car.rpm=2200; updateUI(); return "Simulated stationary rev. RPM will return to idle.";
   }
   // Stop
   if ((cmd.includes("stop") && (cmd.includes("car") || cmd.includes("engine") || cmd.includes("power"))) || cmd === "stop") {
@@ -1176,6 +1193,7 @@ window.addEventListener("storage", e=>{showCockpitSnapshot(); if(e.key==="aiv_un
 setInterval(showCockpitSnapshot, 2000);
 showCockpitSnapshot();
 loadCfg();
+loadGarage(); // remove legacy plaintext garage PINs from this browser
 const restored=AIV.read();
 if(restored.room===ROOM){for(const k of ["engine","power","doors","ac","gear","brake","hood"]) if(restored[k]!==undefined) car[k]=restored[k];}
 updateUI();
