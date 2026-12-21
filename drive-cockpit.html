@@ -174,6 +174,7 @@
 .cam-view .hud-top {z-index:2; background:rgba(2,6,23,.6); padding:2px 5px; border-radius:5px; top:8px; left:8px; right:auto; gap:12px;}
 #signalHud {z-index:2;}
 </style>
+<script src="aiv-unified.js"></script>
 </head>
 <body>
 <div style="padding:6px 10px"><a href="index.html" style="color:#93c5fd;font-size:14px">← AIV Assistant</a></div>
@@ -382,11 +383,14 @@ function updateCapUI() {
 }
 
 function updateReadyUI() {
+  const shared=AIV.read(); const allowed=AIV.unlocked(shared.room);
+  if(!allowed || shared.engine!=="ON" || shared.transmission==="MANUAL"){document.getElementById("readyChip").textContent="DRIVE BLOCKED"; document.getElementById("footStatus").textContent="Unlock and start engine in Assistant; MANUAL is stationary only."; return;}
   document.getElementById("readyChip").textContent = emergencyStop ? "🚨 E-STOP" : "UNLOCKED ✅";
   document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Simulation ready. Slide throttle; slide brake to apply.";
   document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
 }
 function setCarType(t) {
+  document.getElementById("footStatus").textContent="Change vehicle transmission in Assistant Setup."; return;
   if (!["AUTO","CVT","DCT","EV"].includes(t) || t === transmission) return;
   disengageAuto();
   transmission=t; sport=false; simGear=1; virtualSpeed=0; throttle=0; brakeLocked=false;
@@ -523,6 +527,7 @@ function toggleCap() {
   updateCapUI(); updatePedalUI();
 }
 function setThrottle(v) {
+  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL") return;
   if (emergencyStop || !simLink || !cameraOn || brakeLocked) return;
   disengageAuto();
   throttle = Math.max(0, Math.min(capEnabled ? crawlCap : 100, v));
@@ -562,6 +567,8 @@ function updateGearUI() {
 }
 
 function setGear(g) {
+  const v=AIV.read(); if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
+  if(Math.abs(virtualSpeed)>0.5 && (g==="P" || g==="R" && gear!=="R" || g==="D" && gear!=="D")) return;
   if (emergencyStop || !simLink) return;
   disengageAuto();
   gear = g;
@@ -625,6 +632,8 @@ function showSimulationStatus() {
   document.getElementById("netDot").className = "dot offline";
 }
 function publishDriveState(isEmergency = false) {
+  const v=AIV.read();
+  if(AIV.unlocked(v.room) && v.engine==="ON" && v.transmission!=="MANUAL") AIV.write({gear,brake:brake>0?"ON":"OFF",speed:Math.abs(virtualSpeed),throttle,estop:emergencyStop});
   // Read-only, same-browser simulation snapshot. No vehicle commands are transmitted.
   try {
     localStorage.setItem("aiv_cockpit_snapshot_v1", JSON.stringify({
@@ -635,6 +644,9 @@ function publishDriveState(isEmergency = false) {
 
 /* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
 function updateSimPhysics() {
+  const shared=AIV.read();
+  if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"){if(autoDrive)disengageAuto(); throttle=0; brake=100; virtualSpeed*=0.90; if(Math.abs(virtualSpeed)<0.2)virtualSpeed=0;}
+
   if(autoDrive) updateAutoDrive();
   if (emergencyStop) { throttle = 0; brake = 100; virtualSpeed = 0; }
 
@@ -843,6 +855,7 @@ function toggleSimLink() {
   updateCameraUI();
 }
 function toggleAutoDrive() {
+  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL") return;
   if(autoDrive) {disengageAuto(); return;}
   if(emergencyStop || camMode!=="sim" || !cameraOn || !simLink || cameraView!=="FRONT" || wheelDragging) {
     document.getElementById("footStatus").textContent="Auto requires front HUD, camera and sim link ON";
@@ -1014,7 +1027,16 @@ updateSteerUI();
 updatePedalUI();
 showSimulationStatus();
 simLoop();
-setInterval(() => publishDriveState(), 2000);
+function syncUnified(){
+ const v=AIV.read(); transmission=["AUTO","CVT","DCT","EV"].includes(v.transmission)?v.transmission:"AUTO";
+ if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL"){
+   if(autoDrive)disengageAuto(); throttle=0; brake=100;
+ } else if(v.gear && ["P","R","N","D"].includes(v.gear)) { gear=v.gear; }
+ updateTransUI(); updateGearUI(); updatePedalUI(); updateReadyUI();
+}
+syncUnified();
+window.addEventListener("storage",e=>{if(e.key==="aiv_unified_sim_v2")syncUnified();});
+setInterval(()=>{syncUnified();publishDriveState();},1000);
 publishDriveState();
 
 </script>
