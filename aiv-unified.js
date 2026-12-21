@@ -17,5 +17,19 @@ window.AIV = (() => {
  const set=async(room,pin)=>{if(!/^\d{4,6}$/.test(pin))throw Error("PIN must be 4–6 digits");const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");localStorage.setItem(pinKey+room,JSON.stringify({salt,hash:await hash(pin,salt)}));lock()};
  const verify=async(room,pin)=>{try{const p=record(room);return !!p && (await hash(pin,p.salt))===p.hash}catch(e){return false}};
  const unlock=async(room,pin)=>{if(!await verify(room,pin))return false;sessionStorage.setItem(sessionKey,room);return true};
- return {read,write,unlocked,lock,has,set,verify,unlock};
+ 
+ const profileKey="aiv_shared_profile_v1";
+ const getProfile=()=>{try{return JSON.parse(localStorage.getItem(profileKey)||"null")}catch(e){return null}};
+ const saveProfile=(name,room)=>{localStorage.setItem(profileKey,JSON.stringify({name,room}));write({room,driverName:name});};
+ // A renamed simulation ID retains its PIN only after authorization.
+ const renameRoom=(oldRoom,newRoom)=>{
+   if(oldRoom===newRoom)return;
+   if(!unlocked(oldRoom))throw Error("Unlock AIV before changing Car ID.");
+   if(has(newRoom))throw Error("Car ID already has a PIN. Use Assistant Setup to switch cars.");
+   const p=record(oldRoom); if(!p)throw Error("No PIN found.");
+   localStorage.setItem(pinKey+newRoom,JSON.stringify(p));
+   localStorage.removeItem(pinKey+oldRoom);
+   sessionStorage.setItem(sessionKey,newRoom);
+ };
+ return {read,write,unlocked,lock,has,set,verify,unlock,getProfile,saveProfile,renameRoom};
 })();
