@@ -179,6 +179,15 @@
 #signalHud {z-index:2;}
 </style>
 <script src="aiv-unified.js"></script>
+<style>
+/* Task 30: settings must scroll independently on touch screens. */
+body { touch-action: auto; }
+.deck, .mid-strip { touch-action: none; }
+#settingsModal { touch-action: pan-y; }
+#settingsModal .modal-box { touch-action: pan-y; max-height: 48dvh; overflow-y: auto; }
+#settingsModal .settings-head { position: sticky; top: 0; z-index: 20; }
+#settingsModal .settings-x { flex: 0 0 44px; width: 44px; height: 44px; }
+</style>
 </head>
 <body>
 <div style="padding:6px 10px"><a id="backAssistant" href="index.html" style="color:#93c5fd;font-size:14px">← Back to Assistant</a> <span id="sharedDriver" style="font-size:12px"></span></div>
@@ -1029,7 +1038,7 @@ drawerBox.append(cameraPower,linkPower); linkPower.hidden=true; linkPower.style.
 const brakeLock=document.getElementById("brakeLockBtn"), capButton=document.getElementById("capBtn");
 const oldQuick=brakeLock.parentElement;
 drawerBox.append(brakeLock,capButton); oldQuick.remove();
-drawerBox.insertBefore(gearGroup,drawerHeading.nextSibling);
+// Keep the gear selector in the cockpit, beside E-STOP.
 document.querySelector(".cam-view").after(drawer);
 loadCfg();
 updateCameraUI(); autoUI();
