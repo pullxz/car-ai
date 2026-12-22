@@ -934,11 +934,11 @@ function closeSettings() {
 function saveSettings() {
   const r = document.getElementById("setRoom").value.trim();
   const n = document.getElementById("setName").value.trim() || "Boss";
-  crawlCap = Number(document.getElementById("setCap").value);
+  const nextCap = Number(document.getElementById("setCap").value);
   if (r.length < 4) { alert("Room Key must be at least 4 characters."); return; }
   try { if(r!==ROOM) AIV.renameRoom(ROOM,r); }
   catch(e){alert(e.message);return;}
-  ROOM = r; DRIVER_NAME = n;
+  ROOM = r; DRIVER_NAME = n; crawlCap=nextCap;
   AIV.saveProfile(DRIVER_NAME,ROOM);
   localStorage.setItem(CFG_KEY, JSON.stringify({ transmission, crawlCap }));
   document.getElementById("sharedDriver").textContent=" · "+DRIVER_NAME+" | "+ROOM;
@@ -1017,7 +1017,7 @@ document.getElementById("hornBtn").addEventListener("click",horn);
 const drawer=document.getElementById("settingsModal");
 const drawerBox=drawer.querySelector(".modal-box");
 const drawerHeading=drawerBox.querySelector("h2");
-const drawerNote=document.createElement("p"); drawerNote.textContent="Simulation settings • no vehicle connection"; drawerNote.style.cssText="font-size:11px;color:#94a3b8"; drawerHeading.after(drawerNote);
+const drawerNote=document.createElement("p"); drawerNote.textContent="Simulation settings • no vehicle connection"; drawerNote.style.cssText="font-size:11px;color:#94a3b8"; drawerHeading.parentElement.after(drawerNote);
 const closeDrawer=document.createElement("button");
 closeDrawer.textContent="";
 closeDrawer.className="btn-gray";
@@ -1028,7 +1028,7 @@ const soundControls=document.querySelector(".sound-controls");
 const autoControls=document.querySelector(".quick-controls");
 const gearGroup=document.querySelector(".gear-group");
 const quickSafety=document.querySelector(".quick-controls:not(#cameraControls):last-of-type");
-drawerHeading.after(typeControls,soundControls,autoControls);
+drawerNote.after(typeControls,soundControls,autoControls);
 const cameraControls=document.getElementById("cameraControls");
 const camRow=document.querySelector(".cam-switch-row");
 
@@ -1038,6 +1038,8 @@ drawerBox.append(cameraPower,linkPower); linkPower.hidden=true; linkPower.style.
 const brakeLock=document.getElementById("brakeLockBtn"), capButton=document.getElementById("capBtn");
 const oldQuick=brakeLock.parentElement;
 drawerBox.append(brakeLock,capButton); oldQuick.remove();
+// Keep Save and Cancel after all settings, including relocated controls.
+drawerBox.append(drawerBox.querySelector(".modal-actions"));
 // Keep the gear selector in the cockpit, beside E-STOP.
 document.querySelector(".cam-view").after(drawer);
 loadCfg();
