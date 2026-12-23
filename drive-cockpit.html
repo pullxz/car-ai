@@ -236,6 +236,18 @@ body>.foot-strip{grid-area:4/1/5/4;border-radius:5px;gap:8px;min-height:20px}
 @media(orientation:portrait){body{grid-template-columns:minmax(70px,17%) minmax(0,1fr) minmax(70px,17%)}.camera-grid{grid-template-rows:minmax(0,2fr) minmax(0,1fr)}.camera-tile span{font-size:9px}#sharedDriver{display:none}}
 @media(max-height:450px){body{gap:2px;padding:2px;grid-template-rows:auto minmax(0,1fr) auto auto}.top-bar{min-height:34px!important}#backAssistant{padding:5px 8px}.wheel-wrap{max-height:100%;width:auto}.gear-btn{height:30px;min-height:26px}.pedal{height:35px}.pedal-thr{height:55px}.sound-controls button,.quick-controls button{min-height:28px!important}.foot-strip{font-size:9px}}
 </style>
+<style>
+/* Shifter stays at the lower right; keep the emergency stop reachable. */
+.mid-strip .gear-group{order:5;margin-top:auto;position:relative;touch-action:none}
+.mid-strip .estop-btn{order:0}
+.mid-strip #modeLabel{order:1}
+.mid-strip .quick-controls{order:2;display:flex;flex-direction:column;gap:4px;padding:2px}
+.mid-strip .quick-controls button{font-size:10px;padding:3px;min-height:30px}
+.gear-group::before{content:"GEAR LEVER";text-align:center;font-size:9px;color:#94a3b8}
+.gear-btn{background:linear-gradient(#334155,#172334);border-radius:12px}
+.gear-btn.active{background:linear-gradient(#0284c7,#075985)}
+.camera-tile:focus-visible{outline:2px solid #38bdf8}
+</style>
 </head>
 <body>
 <div style="padding:6px 10px"><a id="backAssistant" href="index.html" style="color:#93c5fd;font-size:14px">← Back to Assistant</a> <span id="sharedDriver" style="font-size:12px"></span></div>
@@ -630,7 +642,8 @@ function updateGearUI() {
 }
 
 function setGear(g) {
-  const v=AIV.read(); if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
+  const v=AIV.read();
+  if ((g==="D" || g==="R") && (v.brake==="ON" || brakeLocked)) { document.getElementById("footStatus").textContent="BRAKE LOCK ON — Release brake to drive."; alert("BRAKE LOCK ON — Release brake to drive."); return; } if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
   if(Math.abs(virtualSpeed)>0.5 && (g==="P" || g==="R" && gear!=="R" || g==="D" && gear!=="D")) return;
   if (emergencyStop || !simLink) return;
   disengageAuto();
@@ -1123,6 +1136,22 @@ publishDriveState();
  // Camera view selection is display-only; no device camera or network is used.
 }
 
+{
+ const group=document.querySelector(".gear-group");
+ let startY=null, moved=false;
+ group.addEventListener("pointerdown",e=>{startY=e.clientY;moved=false;});
+ group.addEventListener("pointerup",e=>{
+  if(startY===null)return;
+  const dy=e.clientY-startY;startY=null;
+  if(Math.abs(dy)<22)return;
+  moved=true;
+  const gears=["P","R","N","D"],i=gears.indexOf(gear);
+  setGear(gears[Math.max(0,Math.min(3,i+(dy>0?1:-1)))]);
+ });
+ group.addEventListener("click",e=>{if(moved){e.preventDefault();e.stopImmediatePropagation();moved=false;}},true);
+ group.addEventListener("pointercancel",()=>{startY=null;moved=false;});
+ if("serviceWorker" in navigator) navigator.serviceWorker.register("./aiv-cockpit-sw.js").catch(()=>{});
+}
 </script>
 </body>
 </html>
