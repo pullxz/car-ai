@@ -301,7 +301,7 @@ body>.foot-strip{grid-area:4/1/5/4;border-radius:5px;gap:8px;min-height:20px}
     <button id="gP" class="gear-btn park active" onclick="setGear('P')">P</button>
     <button id="gR" class="gear-btn" onclick="setGear('R')">R</button>
     <button id="gN" class="gear-btn" onclick="setGear('N')">N</button>
-    <button id="gD" class="gear-btn" onclick="setGear('D')">D</button>
+    <button id="gD" class="gear-btn" onclick="setGear('D')">D</button><button id="gL" class="gear-btn" onclick="setGear('L')">L</button>
   </div>
   <span id="modeLabel">PARK MODE</span>
   <button id="stopBtn" class="estop-btn" onclick="triggerEStop()">🚨 E-STOP</button>
@@ -633,19 +633,21 @@ function updatePedalUI() {
 
 /* ---------- GEAR & SAFETY ---------- */
 function updateGearUI() {
-  ["P","R","N","D"].forEach(g => {
+  ["P","R","N","D","L"].forEach(g => {
     document.getElementById("g" + g).classList.toggle("active", gear === g);
   });
   document.getElementById("hudGear").textContent = gear;
   document.getElementById("cameraGrid").dataset.gear = gear;
-  document.getElementById("modeLabel").textContent = ({P:"PARK MODE",R:"REVERSE MODE",N:"NEUTRAL MODE",D:"DRIVE MODE"})[gear];
+  document.getElementById("modeLabel").textContent = ({P:"PARK MODE",R:"REVERSE MODE",N:"NEUTRAL MODE",D:"DRIVE MODE",L:"LOW MODE"})[gear];
 }
 
 function setGear(g) {
   const v=AIV.read();
-  if ((g==="D" || g==="R") && (v.brake==="ON" || brakeLocked)) { document.getElementById("footStatus").textContent="BRAKE LOCK ON — Release brake to drive."; alert("BRAKE LOCK ON — Release brake to drive."); return; } if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
+  if ((g==="D" || g==="R" || g==="L") && (v.brake==="ON" || brakeLocked)) { document.getElementById("footStatus").textContent="BRAKE LOCK ON — Release brake to drive."; alert("BRAKE LOCK ON — Release brake to drive."); return; } if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
   if(Math.abs(virtualSpeed)>0.5 && (g==="P" || g==="R" && gear!=="R" || g==="D" && gear!=="D")) return;
   if (emergencyStop || !simLink) return;
+  if(g!==gear && brake<=0 && !brakeLocked && v.brake!=="ON"){document.getElementById("footStatus").textContent="Press BRAKE to shift.";return;}
+  if(!["P","R","N","D","L"].includes(g)) return;
   disengageAuto();
   gear = g;
   if (g === "P") { throttle = 0; virtualSpeed = 0; }
@@ -698,7 +700,7 @@ function updateSimPhysics() {
   const accel = (effThrottle / 100) * (transmission === "EV" ? 49 : transmission === "DCT" && sport ? 45 : 35);
   const decel = (brake / 100) * 80;
 
-  if (gear === "D") {
+  if (gear === "D" || gear === "L") {
     virtualSpeed += (accel - decel) * 0.055;
     if (virtualSpeed < 0) virtualSpeed = 0;
   } else if (gear === "R") {
@@ -723,7 +725,7 @@ function updateSimPhysics() {
 
   document.getElementById("hudSpeed").textContent = Math.abs(virtualSpeed).toFixed(0);
   const speed=Math.abs(virtualSpeed);
-  if (transmission==="EV") {
+  if (false) {
     battery=Math.max(0,battery-effThrottle*0.000002);
     document.getElementById("footSpeedRpm").textContent="BATTERY "+Math.round(battery)+"% · EV";
   } else {
@@ -1088,7 +1090,7 @@ function syncUnified(){
  const v=AIV.read(); parkingBtn.textContent="PARKING BRAKE: "+v.brake+" (tap to toggle)"; transmission=["AUTO","CVT","DCT","EV"].includes(v.transmission)?v.transmission:"AUTO";
  if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL"){
    if(autoDrive)disengageAuto(); throttle=0; brake=100;
- } else if(v.gear && ["P","R","N","D"].includes(v.gear)) { gear=v.gear; }
+ } else if(v.gear && ["P","R","N","D","L"].includes(v.gear)) { gear=v.gear; }
  updateTransUI(); updateGearUI(); updatePedalUI(); updateReadyUI();
 }
 syncUnified();
@@ -1145,13 +1147,63 @@ publishDriveState();
   const dy=e.clientY-startY;startY=null;
   if(Math.abs(dy)<22)return;
   moved=true;
-  const gears=["P","R","N","D"],i=gears.indexOf(gear);
-  setGear(gears[Math.max(0,Math.min(3,i+(dy>0?1:-1)))]);
+  const gears=["P","R","N","D","L"],i=gears.indexOf(gear);
+  setGear(gears[Math.max(0,Math.min(4,i+(dy>0?1:-1)))]);
  });
  group.addEventListener("click",e=>{if(moved){e.preventDefault();e.stopImmediatePropagation();moved=false;}},true);
  group.addEventListener("pointercancel",()=>{startY=null;moved=false;});
  if("serviceWorker" in navigator) navigator.serviceWorker.register("./aiv-cockpit-sw.js").catch(()=>{});
 }
+</script>
+<style>
+body{grid-template-columns:minmax(0,22%) minmax(0,1fr) minmax(0,26%)!important;grid-template-rows:auto minmax(0,1fr) auto auto!important;background:#080c12}
+body>.cam-view{grid-area:2/1/3/4!important;margin-left:22%;margin-right:26%;border-color:#53616d}
+.camera-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,2.5fr) minmax(0,1fr)!important;grid-template-areas:"front front front" "left back right"!important}
+.camera-grid[data-gear="R"],.camera-grid[data-expanded="BACK"]{grid-template-areas:"back back back" "left front right"!important}
+.camera-tile span{top:3px;bottom:auto;font-size:clamp(8px,1.05vw,13px);background:#101820;color:white}
+body>.deck .steer-zone{grid-area:2/1/3/2!important;align-self:end}
+body>.deck .pedal-zone{grid-area:2/3/3/4!important;align-self:end}
+body>.mid-strip{grid-area:3/1/4/4!important;display:flex;justify-content:space-between;align-items:center;gap:5px}
+.gear-group{display:flex;gap:3px;background:#171d25;border:1px solid #52606c;border-radius:12px;padding:5px}
+.gear-group .gear-btn{min-width:30px;min-height:36px}
+.sound-controls{grid-area:3/1/4/2;z-index:2}
+body>.foot-strip{grid-area:4/1/5/4!important}
+#settingsModal .modal-box{width:min(360px,42vw);max-height:72dvh;margin-left:auto;margin-right:2%;overflow-x:hidden;overflow-y:auto}
+#settingsModal .settings-head{position:sticky;top:0;background:#142235;z-index:10}
+#settingsModal .modal-actions{position:static}
+#settingsModal .sound-controls,#settingsModal #cameraControls,#settingsModal #brakeLockBtn,#settingsModal #capBtn{display:none!important}
+body>.sound-controls{display:flex;gap:4px;align-items:center;justify-content:center}
+body>.sound-controls button{color:#ffb454;border:1px solid #a46b30;background:#211b16;border-radius:7px;padding:6px}
+body>.sound-controls #muteBtn{display:none}
+body>.quick-controls{grid-area:3/3/4/4!important}
+#parkingExtra{display:none!important}
+@media (orientation:portrait) and (max-width:700px){
+ body{min-width:100vw;min-height:100dvh}
+}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), modal=$("settingsModal"), box=modal.querySelector(".modal-box");
+const sound=modal.querySelector(".sound-controls"), type=modal.querySelector(".type-select"), auto=modal.querySelector(".quick-controls:not(#cameraControls)");
+if(sound){document.querySelector(".mid-strip").before(sound);sound.querySelector("#muteBtn").hidden=true;}
+if(type){const label=document.createElement("label");label.textContent="Transmission";box.querySelector(".modal-actions").before(label,type);}
+if(auto){const label=document.createElement("label");label.textContent="Auto Drive";box.querySelector(".modal-actions").before(label,auto);}
+const head=document.createElement("button");head.id="settingsHeadlight";head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";head.onclick=()=>{toggleLights();head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";};
+box.querySelector(".modal-actions").before(head);
+const cap=box.querySelector("#setCap"); const range=document.createElement("input");range.type="range";range.min=15;range.max=100;range.step=5;range.value=crawlCap;range.id="capSlider";cap.after(range);cap.hidden=true;
+const capText=document.createElement("output");range.after(capText);const capLabel=()=>{capText.textContent=range.value+"%"+(+range.value===50?" Medium":"");};range.oninput=capLabel;capLabel();
+$("setName").placeholder="Driver Name";$("setRoom").placeholder="Car ID";
+const origOpen=openSettings;openSettings=function(){origOpen();range.value=crawlCap;capLabel();head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";};
+const origSave=saveSettings;saveSettings=function(){let val=Number(range.value);if(![...cap.options].some(o=>+o.value===val))cap.add(new Option(val+"%",String(val)));cap.value=String(val);origSave();};
+const lock=$("brakeLockBtn"), capBtn=$("capBtn");document.querySelector(".mid-strip").append(lock,capBtn);
+const oldLock=document.querySelector("body > button.btn-gray");if(oldLock)oldLock.style.display="none";
+const parking=[...document.querySelectorAll("body > button.btn-gray")];parking.forEach(b=>b.style.display="none");
+const group=document.querySelector(".gear-group");
+const cycle=()=>{const gears=["P","R","N","D","L"];setGear(gears[(gears.indexOf(gear)+1)%5]);};
+const knob=document.createElement("button");knob.textContent="SHIFT · "+gear;knob.className="gear-btn";knob.onclick=cycle;group.append(knob);
+const oldUpdate=updateGearUI;updateGearUI=function(){oldUpdate();knob.textContent="SHIFT · "+gear;};
+const back=$("backAssistant");back.addEventListener("click",e=>{if(!e.defaultPrevented){try{screen.orientation?.unlock?.();}catch{}}});
+})();
 </script>
 </body>
 </html>
