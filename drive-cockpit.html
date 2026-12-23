@@ -1205,5 +1205,53 @@ const oldUpdate=updateGearUI;updateGearUI=function(){oldUpdate();knob.textConten
 const back=$("backAssistant");back.addEventListener("click",e=>{if(!e.defaultPrevented){try{screen.orientation?.unlock?.();}catch{}}});
 })();
 </script>
+<style>
+/* Drive Mode: wide camera bank and separate, non-overlapping control deck */
+body{grid-template-columns:minmax(0,24fr) minmax(0,24fr) minmax(0,26fr) minmax(0,26fr)!important;grid-template-rows:auto minmax(0,1fr) minmax(0,34%) auto!important;gap:5px!important}
+body>.top-bar{grid-area:1/1/2/5!important}
+body>.cam-view{grid-area:2/1/3/5!important;margin:0!important}
+.camera-grid,.camera-grid[data-gear="R"],.camera-grid[data-expanded]{grid-template-columns:minmax(0,19fr) minmax(0,51fr) minmax(0,30fr)!important;grid-template-rows:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"left front back" "left front right"!important}
+.camera-grid[data-gear="R"],.camera-grid[data-expanded="BACK"]{grid-template-areas:"left back front" "left back right"!important}
+.camera-grid[data-expanded="FRONT"]{grid-template-areas:"left front back" "left front right"!important}
+.camera-grid[data-expanded="LEFT"]{grid-template-areas:"front left back" "front left right"!important}
+.camera-grid[data-expanded="RIGHT"]{grid-template-areas:"left right back" "left right front"!important}
+.camera-tile span{font-size:clamp(8px,1.1vw,14px);top:3px;left:3px;max-width:calc(100% - 6px)}
+body>.deck .steer-zone{grid-area:3/1/4/2!important;align-self:stretch;align-items:center;justify-content:center;display:flex;overflow:hidden}
+body>.deck .pedal-zone{grid-area:3/4/4/5!important;align-self:stretch;justify-content:center;display:flex;flex-direction:row;align-items:stretch}
+.pedal-zone .pedal{width:48%;height:auto;min-height:0;touch-action:none}
+body>.mid-strip{grid-area:3/3/4/4!important;display:flex;flex-direction:row;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;overflow:auto}
+.mid-strip .gear-group{margin:0;flex:0 1 40%;order:2;touch-action:none}
+.mid-strip .gear-btn{min-height:22px;height:clamp(22px,4.5dvh,40px)}
+.mid-strip .quick-controls{order:3}
+.mid-strip #modeLabel{order:1}
+body>.sound-controls{grid-area:3/2/4/3!important;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:4px}
+body>.foot-strip{grid-area:4/1/5/5!important}
+#settingsModal{background:rgba(0,0,0,.22);display:none;align-items:center;justify-content:flex-end;padding:8px}
+#settingsModal.show{display:flex}
+#settingsModal .modal-box{width:min(360px,42vw);height:auto;max-height:85dvh;margin:0 1% 0 0;border:1px solid #64748b;border-radius:12px;padding:10px;overflow-y:auto;overflow-x:hidden}
+#settingsModal .settings-head{top:-10px}
+#settingsModal .modal-box label{margin:6px 0 2px;font-size:12px}
+#settingsModal .modal-box input,#settingsModal .modal-box select{font-size:14px;padding:5px}
+#settingsModal .modal-actions{margin-top:8px}
+#settingsModal .type-select{display:flex;flex-wrap:wrap}
+#rpmGauge{font-size:clamp(10px,1.5vw,18px);font-weight:bold;text-align:center;border:2px solid #64748b;border-radius:50%;background:radial-gradient(#243244,#070b12);padding:8px;min-width:60px;aspect-ratio:1;display:grid;place-content:center;color:#e2e8f0}
+#rpmGauge small{font-size:9px;color:#94a3b8}
+@media(max-width:600px){#settingsModal .modal-box{width:46vw;min-width:175px}#sharedDriver{display:none}.top-bar #netText{font-size:9px}#backAssistant{padding:4px;font-size:11px}.wheel-wrap{max-height:100%}.camera-tile span{font-size:8px}}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const gauge=document.createElement("div");gauge.id="rpmGauge";gauge.innerHTML='<small>RPM ×1000</small><span id="rpmValue">0.8</span>';
+document.querySelector(".steer-zone").prepend(gauge);
+setInterval(()=>{$("rpmValue").textContent=(rpm/1000).toFixed(1);},250);
+const stop=$("stopBtn");$("topBar").insertBefore(stop,$("topBar").lastElementChild);
+const box=$("settingsModal").querySelector(".modal-box");
+const note=box.querySelector("p");if(note)note.remove();
+const label=box.querySelector('label[for=""]'); // labels are kept with their fields
+const cap=$("setCap");if(cap)cap.hidden=true;
+const back=$("backAssistant");
+back.addEventListener("click",e=>{if(!e.defaultPrevented){try{screen.orientation?.unlock?.();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch{}}});
+})();
+</script>
 </body>
 </html>
