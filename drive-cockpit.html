@@ -465,13 +465,12 @@ function updateReadyUI() {
   document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
 }
 function setCarType(t) {
-  document.getElementById("footStatus").textContent="Change vehicle transmission in Assistant Setup."; return;
   if (!["AUTO","CVT","DCT","EV"].includes(t) || t === transmission) return;
   disengageAuto();
   transmission=t; sport=false; simGear=1; virtualSpeed=0; throttle=0; brakeLocked=false;
   brake=emergencyStop?100:0; gear="P"; rpm=800;
   updateTransUI(); updateGearUI(); updateBrakeLockUI(); updatePedalUI();
-  try {localStorage.setItem(CFG_KEY,JSON.stringify({room:ROOM,name:DRIVER_NAME,transmission,crawlCap}));} catch(e){}
+  try {localStorage.setItem(CFG_KEY,JSON.stringify({room:ROOM,name:DRIVER_NAME,transmission,crawlCap})); AIV.write({transmission});} catch(e){}
 }
 function toggleSport() {
   if (transmission!=="DCT" || emergencyStop) return;
