@@ -122,7 +122,7 @@
 </div>
 
 <div style="padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-  <a href="drive-cockpit.html" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:bold">🚘 Open Drive Cockpit</a>
+  <a href="drive-cockpit.html" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#2563eb;color:white;text-decoration:none;font-weight:bold">🚘 Open Drive Mode</a>
   <span style="font-size:12px">Simulation only</span>
 </div>
 <div id="sharedProfileLabel" style="margin:4px 14px;font-size:12px;color:#cbd5e1"></div>
@@ -1218,6 +1218,65 @@ updateUI();
 connectMQTT();
 startTelemetryLoop();
 addMsg(`Hello ${OWNER_NAME}! I am your Auto Control Assistant by Engr Jo-Blvck Auto Care. Enter your Private PIN to authorize, or tap 🎛️ Quick Actions below.`, "ai");
+</script>
+<style>
+html,body{height:100%;overflow:hidden}body{height:100dvh}
+#assistantScroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
+#assistantScroll>*{flex-shrink:0}
+#assistantScroll .quick-body{max-height:none;overflow:visible}
+#assistantScroll #chat{flex:none;min-height:0;overflow:visible}
+#chatHead{display:flex;align-items:center;justify-content:space-between;padding:8px;background:#1e293b;color:#38bdf8;font-weight:bold}
+#chatHead button,.section-toggle{border:1px solid #475569;background:#24344a;color:#e2e8f0;border-radius:7px;padding:6px 10px;cursor:pointer}
+.q-group-title{display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:12px;padding:5px}
+.q-group-title:after{content:'▾'} .q-group-title[aria-expanded=false]:after{content:'▸'}
+.q-grid[hidden],#chat[hidden]{display:none!important}
+.q-btn:disabled,#simBtn:disabled,#roleBtn:disabled{opacity:.45;filter:grayscale(1);cursor:not-allowed}
+.q-btn[aria-pressed=true]{background:#14532d;color:#dcfce7;border-color:#22c55e}
+.status-panel .stat{padding:5px 2px}
+.input-bar{flex-shrink:0}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const scroll=document.createElement("main");scroll.id="assistantScroll";
+const first=document.querySelector('body > div[style*="padding:10px 14px"]');
+const input=document.querySelector(".input-bar");
+if(first){first.before(scroll);let n=first;while(n&&n!==input){const next=n.nextSibling;scroll.append(n);n=next;}}
+const chat=$("chat"), head=document.createElement("div");head.id="chatHead";
+head.innerHTML='<span>💬 Assistant</span><button type="button" aria-expanded="true">Hide ▲</button>';
+chat.before(head);head.querySelector("button").onclick=()=>{chat.hidden=!chat.hidden;const b=head.querySelector("button");b.textContent=chat.hidden?"Show ▼":"Hide ▲";b.setAttribute("aria-expanded",String(!chat.hidden));};
+const groups=[...document.querySelectorAll(".q-group")];
+const pairs=[
+ ["Engine","start car","stop car",()=>car.engine==="ON"||car.power==="ON"],
+ ["Doors","unlock doors","lock doors",()=>car.doors==="UNLOCKED"],
+ ["AC","turn on ac","turn off ac",()=>car.ac==="ON"],
+ ["Simulator",true,false,()=>localSim]
+];
+const toggles=[];
+for(const [title,on,off,active] of pairs){
+ const group=groups.find(g=>g.querySelector(".q-group-title").textContent.trim()===title);if(!group)continue;
+ const grid=group.querySelector(".q-grid");const b=document.createElement("button");b.className="q-btn";b.type="button";
+ b.onclick=()=>{if(!AIV.unlocked(ROOM))return;if(title==="Simulator")quickSim(!localSim);else quickAction(active()?off:on);refresh();};
+ grid.replaceChildren(b);toggles.push({b,title,active});
+}
+for(const group of groups){
+ const title=group.querySelector(".q-group-title"), grid=group.querySelector(".q-grid");
+ title.setAttribute("role","button");title.tabIndex=0;
+ const open=["Engine","Doors","AC"].includes(title.textContent.trim());
+ grid.hidden=!open;title.setAttribute("aria-expanded",String(open));
+ const toggle=()=>{grid.hidden=!grid.hidden;title.setAttribute("aria-expanded",String(!grid.hidden));};
+ title.onclick=toggle;title.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle();}};
+}
+function refresh(){
+ const unlocked=AIV.unlocked(ROOM);
+ document.querySelectorAll(".q-btn").forEach(b=>b.disabled=!unlocked);
+ $("simBtn").disabled=!unlocked;$("roleBtn").disabled=!unlocked;
+ for(const {b,title,active} of toggles){const on=!!active();b.textContent=title==="Engine"?"ENGINE · "+(on?"STOP":"START"):title==="Doors"?"DOORS · "+(on?"LOCK":"UNLOCK"):title==="AC"?"AC · "+(on?"ON":"OFF"):"SIM · "+(on?"ON":"OFF");b.setAttribute("aria-pressed",String(on));}
+}
+const oldUpdate=updateUI;updateUI=function(){oldUpdate();refresh();};
+const oldBadge=updateAuthBadge;updateAuthBadge=function(){oldBadge();refresh();};
+refresh();setInterval(refresh,500);
+})();
 </script>
 </body>
 </html>
