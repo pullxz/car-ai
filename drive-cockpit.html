@@ -188,6 +188,54 @@ body { touch-action: auto; }
 #settingsModal .settings-head { position: sticky; top: 0; z-index: 20; }
 #settingsModal .settings-x { flex: 0 0 44px; width: 44px; height: 44px; }
 </style>
+<style>
+/* Task 31: responsive game-style simulation dashboard */
+body{display:grid;grid-template-columns:minmax(100px,17%) minmax(0,1fr) minmax(95px,15%);grid-template-rows:auto minmax(0,1fr) auto auto;gap:4px;padding:4px;height:100dvh;overflow:hidden}
+body>.top-bar{grid-area:1/1/2/4;z-index:5;min-height:42px;border-radius:8px}
+#backAssistant{display:inline-flex;align-items:center;justify-content:center;background:#263644;border:1px solid #64748b;border-radius:8px;padding:9px 12px;color:white!important;text-decoration:none;font-weight:bold;white-space:nowrap}
+#sharedDriver{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#task31Header{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+#topBar #netText{font-weight:bold;color:#facc15;font-size:12px}
+body>.cam-view{grid-area:2/2/3/3;min-height:0;min-width:0;border:1px solid #334155;border-radius:9px}
+.camera-grid{height:100%;grid-template-rows:minmax(0,2.5fr) minmax(0,1fr);gap:5px}
+.camera-tile span{font-size:clamp(9px,1.35vw,14px);line-height:1.15;max-width:calc(100% - 6px);white-space:normal}
+.camera-tile{cursor:pointer}
+.camera-tile canvas{object-fit:fill}
+.camera-grid[data-expanded="BACK"]{grid-template-areas:"back back back" "left front right"}
+.camera-grid[data-expanded="FRONT"]{grid-template-areas:"front front front" "left back right"}
+.camera-grid[data-expanded="LEFT"]{grid-template-areas:"left left left" "front back right"}
+.camera-grid[data-expanded="RIGHT"]{grid-template-areas:"right right right" "left back front"}
+.cam-view .hud-top{top:5px;left:5px}
+body>.deck{display:contents}
+.steer-zone{grid-area:2/1/3/2;align-items:flex-start;justify-content:center;background:#111827;border-radius:9px;min-height:0;overflow:hidden;padding-top:5px}
+.wheel-wrap{width:min(100%,165px);height:auto;aspect-ratio:1}
+.pedal-zone{grid-area:3/1/4/2;display:flex;flex-direction:column;align-items:stretch;justify-content:end;gap:4px;background:#111827;border-radius:8px;padding:4px}
+.pedal{width:100%;height:clamp(34px,9dvh,75px);border-radius:8px;background-image:repeating-linear-gradient(0deg,transparent 0 8px,#ffffff15 9px 11px)}
+.pedal-thr{height:clamp(52px,15dvh,120px)}
+body>.mid-strip{grid-area:2/3/3/4;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;border-radius:8px;min-height:0}
+.gear-group{display:flex;flex-direction:column;flex:0 1 auto;gap:3px;background:#020617;border:1px solid #475569;padding:5px;border-radius:12px}
+.gear-btn{flex:1;min-height:32px;height:clamp(32px,7dvh,58px);width:100%;border-radius:10px}
+.gear-btn.active{box-shadow:inset 0 0 0 2px #7dd3fc;background:#0369a1}
+#modeLabel{text-align:center;font-size:11px}
+.estop-btn{min-height:42px}
+body>.quick-controls{display:flex;grid-area:3/2/4/4;gap:4px;flex-wrap:wrap;padding:3px;background:#111827;border-radius:8px}
+body>.sound-controls{display:flex;grid-area:3/2/4/3;gap:4px;padding:3px;flex-wrap:wrap;align-content:start;z-index:4;border-radius:8px}
+body>.quick-controls:not(#cameraControls){grid-area:3/3/4/4;align-content:start}
+body>.quick-controls button,body>.sound-controls button{min-width:0;min-height:34px;padding:4px;font-size:11px}
+#cameraControls{display:none!important}
+body>.foot-strip{grid-area:4/1/5/4;border-radius:5px;gap:8px;min-height:20px}
+#settingsModal{position:fixed;inset:0;z-index:10000;background:#0f172a;display:none;padding:0;overflow:hidden}
+#settingsModal.show{display:block}
+#settingsModal .modal-box{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;overflow-y:auto;overflow-x:hidden;display:block;padding:12px 16px 24px;touch-action:pan-y}
+#settingsModal .settings-head{position:sticky;top:-12px;background:#1e293b;z-index:2;min-height:52px}
+#settingsModal .settings-x{width:48px;height:48px;font-size:24px;flex:0 0 48px}
+#settingsModal .modal-actions{margin-top:20px}
+#settingsModal .modal-actions button{min-height:44px}
+#settingsModal .modal-box label{font-size:14px;margin:12px 0 5px}
+#settingsModal .modal-box input,#settingsModal .modal-box select{font-size:16px}
+@media(orientation:portrait){body{grid-template-columns:minmax(70px,17%) minmax(0,1fr) minmax(70px,17%)}.camera-grid{grid-template-rows:minmax(0,2fr) minmax(0,1fr)}.camera-tile span{font-size:9px}#sharedDriver{display:none}}
+@media(max-height:450px){body{gap:2px;padding:2px;grid-template-rows:auto minmax(0,1fr) auto auto}.top-bar{min-height:34px!important}#backAssistant{padding:5px 8px}.wheel-wrap{max-height:100%;width:auto}.gear-btn{height:30px;min-height:26px}.pedal{height:35px}.pedal-thr{height:55px}.sound-controls button,.quick-controls button{min-height:28px!important}.foot-strip{font-size:9px}}
+</style>
 </head>
 <body>
 <div style="padding:6px 10px"><a id="backAssistant" href="index.html" style="color:#93c5fd;font-size:14px">← Back to Assistant</a> <span id="sharedDriver" style="font-size:12px"></span></div>
@@ -215,13 +263,12 @@ body { touch-action: auto; }
 <button id="cameraPower" onclick="toggleCameraPower()">CAM ON</button><button id="linkPower" onclick="toggleSimLink()">LINK ON</button></div>
 <!-- Live Camera / Game HUD View -->
 <div class="cam-view">
-  <video id="phoneVideo" autoplay playsinline muted style="display:none;"></video>
-  <img id="streamImg" alt="Stream" style="display:none;">
+  
   <div id="cameraGrid" class="camera-grid" data-gear="P" aria-label="Four simulated camera views">
-    <div class="camera-tile front"><canvas id="simCanvas" width="640" height="360"></canvas><span>F · FRONT</span></div>
-    <div class="camera-tile back"><canvas width="640" height="360"></canvas><span>B · BACK</span></div>
-    <div class="camera-tile left"><canvas width="640" height="360"></canvas><span>L · LEFT</span></div>
-    <div class="camera-tile right"><canvas width="640" height="360"></canvas><span>R · RIGHT</span></div>
+    <div class="camera-tile front"><canvas id="simCanvas" width="640" height="360"></canvas><span>FRONT · SIM VIEW &nbsp; | &nbsp; F · FRONT</span></div>
+    <div class="camera-tile back"><canvas width="640" height="360"></canvas><span>BACK · SIMULATED VIEW &nbsp; | &nbsp; B · BACK</span></div>
+    <div class="camera-tile left"><canvas width="640" height="360"></canvas><span>LEFT · SIMULATED VIEW &nbsp; | &nbsp; L · LEFT</span></div>
+    <div class="camera-tile right"><canvas width="640" height="360"></canvas><span>RIGHT · SIMULATED VIEW &nbsp; | &nbsp; R · RIGHT</span></div>
   </div>
 
   <div id="signalHud" aria-live="off"></div>
@@ -356,7 +403,7 @@ let virtualHeading = 0;
 
 
 let camMode = "sim";
-let phoneStream = null;
+
 
 const simCanvas = document.getElementById("simCanvas");
 const ctx = simCanvas.getContext("2d");
@@ -606,41 +653,7 @@ function triggerEStop() {
 }
 
 /* ---------- CAMERA MODES ---------- */
-function setCamMode(mode) {
-  if (mode !== "sim" && mode !== "phone") return;
-  if(mode!=="sim") safeSimStop("Phone camera selected");
-  camMode = mode;
-
-
-  
-
-  const vid = document.getElementById("phoneVideo");
-  const img = document.getElementById("streamImg");
-  const cv = document.getElementById("simCanvas");
-
-  if (mode === "sim") {
-    vid.style.display = "none"; img.style.display = "none"; cv.style.display = "block";
-    if (phoneStream) { phoneStream.getTracks().forEach(t => t.stop()); phoneStream = null; }
-  } else if (mode === "phone") {
-    cv.style.display = "none"; img.style.display = "none"; vid.style.display = "block";
-    startPhoneCamera();
-  } else if (mode === "stream") {
-    const url = document.getElementById("streamUrlInput").value.trim();
-    if (!url) { alert("Paste a stream URL first."); setCamMode("sim"); return; }
-    cv.style.display = "none"; vid.style.display = "none"; img.style.display = "block";
-    img.src = url;
-  }
-}
-
-async function startPhoneCamera() {
-  try {
-    phoneStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-    document.getElementById("phoneVideo").srcObject = phoneStream;
-  } catch(e) {
-    alert("Camera error: " + e.message);
-    setCamMode("sim");
-  }
-}
+function setCamMode(mode) { return mode === "sim"; }
 
 /* ---------- SIMULATION ONLY: NO NETWORK TRANSPORT ---------- */
 function showSimulationStatus() {
@@ -1078,6 +1091,37 @@ document.getElementById("backAssistant").addEventListener("click",e=>{
 window.addEventListener("pagehide",()=>{safeSimStop("Cockpit closed");publishDriveState(true);});
 setInterval(()=>{syncUnified();publishDriveState();},1000);
 publishDriveState();
+
+
+/* Task 31: keep all controls in the existing simulation, not a vehicle interface. */
+{
+ const back=document.getElementById("backAssistant"), top=document.getElementById("topBar");
+ const header=document.createElement("div");header.id="task31Header";
+ header.append(back,document.getElementById("sharedDriver"));top.prepend(header);
+ const quick=[...document.querySelectorAll("body > .quick-controls")].filter(x=>x.id!=="cameraControls");
+ const sound=document.querySelector(".sound-controls");
+ if(quick[0]) {while(quick[0].firstChild)sound.append(quick[0].firstChild);quick[0].remove();}
+ const mid=document.querySelector(".mid-strip"), deck=document.querySelector(".deck");
+ if(quick[1])mid.append(quick[1]);
+ const grid=document.getElementById("cameraGrid");
+ grid.querySelectorAll(".camera-tile").forEach(tile=>{
+   const view=tile.classList.contains("front")?"FRONT":tile.classList.contains("back")?"BACK":tile.classList.contains("left")?"LEFT":"RIGHT";
+   tile.setAttribute("role","button");tile.tabIndex=0;tile.setAttribute("aria-label","Enlarge "+view+" simulated camera");
+   const expand=()=>{grid.dataset.expanded=grid.dataset.expanded===view?"":view;};
+   tile.addEventListener("click",expand);tile.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();expand();}});
+ });
+ // Reverse automatically gives the rear view priority; manual expansion is also available.
+ let lastGear=gear;
+ setInterval(()=>{if(gear!==lastGear){grid.dataset.expanded="";lastGear=gear;}},100);
+ // Browser orientation locking requires a user gesture and platform support.
+ const fs=document.createElement("button");fs.className="chip";fs.textContent="⛶ Landscape";fs.title="Full screen landscape";
+ top.insertBefore(fs,top.querySelector("button"));
+ fs.onclick=async()=>{try{if(!document.fullscreenElement && document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(screen.orientation && screen.orientation.lock)await screen.orientation.lock("landscape");}catch(e){document.getElementById("footStatus").textContent="Landscape lock unavailable in this browser; rotate device if needed.";}}
+ // Try on entry where permitted; the button provides a user-gesture fallback.
+ try{if(screen.orientation && screen.orientation.lock)screen.orientation.lock("landscape").catch(()=>{});}catch(e){}
+ back.addEventListener("click",e=>{if(e.defaultPrevented)return;try{screen.orientation?.unlock?.();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(err){}});
+ // Camera view selection is display-only; no device camera or network is used.
+}
 
 </script>
 </body>
