@@ -1,5 +1,5 @@
 // Local simulation assets only; no external requests are cached.
-const CACHE="aiv-cockpit-task31-v1";
+const CACHE="aiv-drive-mode-v2";
 const ASSETS=["./drive-cockpit.html","./aiv-unified.js","./index.html"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(self.clients.claim());});
@@ -9,7 +9,6 @@ self.addEventListener("fetch",e=>{
  const allowed=ASSETS.some(p=>new URL(p,self.registration.scope).pathname===u.pathname);
  if(!allowed)return;
  e.respondWith(caches.open(CACHE).then(async c=>{
-  const cached=await c.match(e.request,{ignoreSearch:true});
-  return cached||fetch(e.request);
+  try { const response=await fetch(e.request); if(response.ok) await c.put(e.request,response.clone()); return response; } catch(err) { const cached=await c.match(e.request,{ignoreSearch:true}); if(cached) return cached; throw err; }
  }));
 });
