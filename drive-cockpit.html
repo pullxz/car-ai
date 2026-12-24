@@ -248,6 +248,17 @@ body>.foot-strip{grid-area:4/1/5/4;border-radius:5px;gap:8px;min-height:20px}
 .gear-btn.active{background:linear-gradient(#0284c7,#075985)}
 .camera-tile:focus-visible{outline:2px solid #38bdf8}
 </style>
+<script>
+(function(){
+  // Desktop-site requests can otherwise lay out a phone at desktop width.
+  var touch=navigator.maxTouchPoints>0 || /Android|iPhone|iPad|iPod|Opera Mini/i.test(navigator.userAgent);
+  var w=window.screen && window.screen.width;
+  if(touch && w && window.innerWidth>w*1.35){
+    var m=document.querySelector('meta[name="viewport"]');
+    if(m)m.setAttribute('content','width='+w+', initial-scale=1, viewport-fit=cover');
+  }
+})();
+</script>
 </head>
 <body>
 <div style="padding:6px 10px"><a id="backAssistant" href="index.html" style="color:#93c5fd;font-size:14px">← Back to Assistant</a> <span id="sharedDriver" style="font-size:12px"></span></div>
@@ -1483,16 +1494,8 @@ body>.round2-deck{grid-template-columns:minmax(0,1fr) minmax(80px,.85fr) minmax(
 .round2-deck .gear-group{padding:4px!important}
 }
 </style>
-<script>
-(()=>{ // Desktop-mode browsers may initially shrink a wide layout to fit a phone.
- const v=window.visualViewport;
- if(navigator.maxTouchPoints>0 && v && v.scale>0 && v.scale<0.8){
-   document.documentElement.style.zoom=String(Math.min(1.6,1/Math.sqrt(v.scale)));
- }
-})();
-</script>
-<style>
-/* Round 4: keep FRONT and BACK dominant, with both side views visible. */
+
+<style>/* Round 4: keep FRONT and BACK dominant, with both side views visible. */
 @media(max-width:600px){
 .camera-grid,.camera-grid[data-gear],.camera-grid[data-expanded],.camera-grid[data-gear="R"]{
  grid-template-columns:minmax(0,2fr) minmax(0,1fr)!important;
@@ -1507,5 +1510,32 @@ body>.round2-deck{grid-template-columns:minmax(0,1fr) minmax(80px,.85fr) minmax(
 .round2-deck .gear-group{touch-action:manipulation!important}
 .round2-deck .gear-group .gear-btn{touch-action:manipulation!important}
 </style>
+<style>
+html,body{height:auto;min-height:100%;min-height:100dvh;overflow-x:hidden!important}
+body{padding-bottom:max(10px,env(safe-area-inset-bottom,0px))!important}
+button,a,input,select{touch-action:manipulation}
+.round2-deck .steer-zone{display:flex!important;flex-direction:column!important;align-items:center!important;min-width:0}
+.round2-deck .steer-zone .sound-controls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;width:100%;padding:4px 0!important}
+.round2-deck .steer-zone .sound-controls button{min-width:0!important;min-height:44px!important;font-size:clamp(11px,2.6vw,16px)!important;padding:4px!important}
+.round2-deck .steer-zone .sound-controls #muteBtn,.round2-deck .steer-zone .sound-controls #hornBtn{display:none!important}
+.round2-deck .wheel-wrap{max-width:100%!important;touch-action:none}
+.round2-deck .pedal{touch-action:none}
+#settingsModal .modal-box{max-height:45vh!important;max-height:45dvh!important}
+@media(max-width:600px){
+ .round2-deck .steer-zone .sound-controls{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .round2-deck .steer-zone .sound-controls button{font-size:11px!important}
+}
+</style>
+<script>
+(function(){
+ var deck=document.querySelector('.round2-deck');
+ if(!deck)return;
+ var steer=deck.querySelector('.steer-zone'), sound=deck.querySelector('.sound-controls');
+ if(steer&&sound){
+   steer.appendChild(sound);
+   ['leftBtn','lightBtn','rightBtn'].forEach(function(id){var b=document.getElementById(id);if(b)sound.appendChild(b);});
+ }
+})();
+</script>
 </body>
 </html>
