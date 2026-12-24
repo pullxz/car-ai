@@ -1198,7 +1198,7 @@ micBtn.addEventListener("click",()=>{
  try{
   if(window.speechSynthesis)window.speechSynthesis.cancel();
   const rec=new SpeechRecognition();recognition=rec;
-  rec.lang="en-US";rec.continuous=false;rec.interimResults=true;
+  rec.lang=document.documentElement.lang || navigator.language || "en-US";rec.continuous=false;rec.interimResults=true;
   let finalText="",interim="",heard=false,failed=false;
   const original=textInput.value;
   function finish(){clearTimeout(micTimer);if(rec===recognition){recognition=null;micStatus(false);}}
@@ -1209,12 +1209,12 @@ micBtn.addEventListener("click",()=>{
    textInput.value=(original+" "+finalText+interim).trim();
    textInput.dispatchEvent(new Event("input",{bubbles:true}));
   };
-  rec.onerror=e=>{failed=true;finish();micReply(e.error==="not-allowed"||e.error==="service-not-allowed"?"Mic permission denied. Allow microphone in browser and device settings.":e.error==="network"?"Speech service network error. Check internet and try again.":e.error==="no-speech"?"No speech detected. Check microphone and network, then retry.":"Voice input unavailable ("+e.error+"). Try keyboard dictation or type.");};
-  rec.onend=()=>{finish();if(!heard&&!failed)micReply("No speech received. Check mic permission, network and browser support, then retry.");};
+  rec.onerror=e=>{failed=true;finish();const code=e.error||"unknown";micReply("Speech recognition error: "+code+" (language "+rec.lang+"). "+(code==="not-allowed"||code==="service-not-allowed"?"Allow microphone in site and device settings.":code==="network"?"Speech service network failed. Check internet and retry.":code==="no-speech"?"No speech detected. Check mic permission, input device and network; try keyboard dictation.":code==="audio-capture"?"No usable microphone. Check device mic and permissions.":"Check browser support and try again."));};
+  rec.onend=()=>{finish();if(!heard&&!failed)micReply("Speech recognition ended without results (no error code; language "+rec.lang+"). Check mic permission, input device and network, then retry.");};
   micStatus(true);
   micTimer=setTimeout(()=>{if(rec===recognition){failed=true;try{rec.abort();}catch(e){}finish();micReply("Speech recognition timed out. Check microphone permission and network, then retry.");}},15000);
   rec.start();
- }catch(e){clearTimeout(micTimer);recognition=null;micStatus(false);micReply("Could not start microphone. Check browser permissions and try again.");}
+ }catch(e){clearTimeout(micTimer);recognition=null;micStatus(false);micReply("Could not start microphone: "+(e.name||"error")+" "+(e.message||"")+". Check browser permissions.");}
 });
 
 // Read-only, same-browser simulation snapshot. Never used for authorization or commands.
@@ -1316,5 +1316,21 @@ html,body{height:100%;height:100dvh}
 body{padding-bottom:env(safe-area-inset-bottom,0px)}
 button,a,input,select{touch-action:manipulation}
 </style>
+<style id="round7-assistant-fit">
+body{zoom:var(--r7-zoom,1)!important;width:var(--r7-width,100%)!important;max-width:none!important;height:var(--r7-height,100dvh)!important;min-height:0!important;overflow:hidden!important}
+</style>
+<script>
+(function(){
+ var root=document.documentElement;
+ function fit(){
+  var v=window.visualViewport,w=v?v.width:root.clientWidth,h=v?v.height:window.innerHeight;
+  var mobile=/Android|iPhone|iPad|iPod|Opera Mini|Mobile/i.test(navigator.userAgent)||navigator.maxTouchPoints>0;
+  var design=mobile&&screen.width>0&&w>screen.width*1.35?screen.width:w;
+  var z=design>0?w/design:1;if(!isFinite(z)||z<1)z=1;
+  root.style.setProperty('--r7-zoom',String(z));root.style.setProperty('--r7-width',design+'px');root.style.setProperty('--r7-height',Math.max(0,h/z)+'px');
+ }
+ fit();window.addEventListener('resize',fit);window.addEventListener('orientationchange',fit);if(window.visualViewport)window.visualViewport.addEventListener('resize',fit);
+})();
+</script>
 </body>
 </html>
