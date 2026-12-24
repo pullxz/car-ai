@@ -105,6 +105,16 @@
 #setupModal .settings-head h2 {margin:0}
 #setupModal .settings-x {width:40px;height:40px;border:0;border-radius:8px;background:#475569;color:white;font-size:22px;cursor:pointer}
 </style>
+<script>
+(function(){
+ var touch=navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod|Opera Mini/i.test(navigator.userAgent);
+ var w=window.screen&&window.screen.width;
+ if(touch&&w&&window.innerWidth>w*1.35){
+  var m=document.querySelector('meta[name="viewport"]');
+  if(m)m.setAttribute('content','width='+w+', initial-scale=1, viewport-fit=cover');
+ }
+})();
+</script>
 </head>
 <body>
 
