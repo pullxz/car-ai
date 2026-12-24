@@ -375,7 +375,7 @@ body>.foot-strip{grid-area:4/1/5/4;border-radius:5px;gap:8px;min-height:20px}
     <label>Crawl Safety Cap (max speed limit)</label>
     <select id="setCap">
       <option value="15">15% (Very Slow)</option>
-      <option value="25" selected>25% (Crawl Test)</option>
+      <option value="25" selected>25% (Low)</option>
       <option value="50">50% (Medium)</option>
       <option value="100">100% (Private Ground Only)</option>
     </select>
@@ -428,7 +428,7 @@ function loadCfg() {
       if (c.room) ROOM = c.room;
       if (c.name) DRIVER_NAME = c.name;
       if (["AUTO","CVT","DCT","EV"].includes(c.transmission)) transmission = c.transmission;
-      if (c.crawlCap) crawlCap = Number(c.crawlCap);
+      if (c.crawlCap) crawlCap = Math.max(25,Number(c.crawlCap));
     }
   } catch(e) {}
   const shared=AIV.getProfile();
@@ -1186,7 +1186,7 @@ if(type){const label=document.createElement("label");label.textContent="Transmis
 if(auto){const label=document.createElement("label");label.textContent="Auto Drive";box.querySelector(".modal-actions").before(label,auto);}
 const head=document.createElement("button");head.id="settingsHeadlight";head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";head.onclick=()=>{toggleLights();head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";};
 box.querySelector(".modal-actions").before(head);
-const cap=box.querySelector("#setCap"); const range=document.createElement("input");range.type="range";range.min=15;range.max=100;range.step=5;range.value=crawlCap;range.id="capSlider";cap.after(range);cap.hidden=true;
+const cap=box.querySelector("#setCap"); const range=document.createElement("input");range.type="range";range.min=25;range.max=100;range.step=5;range.value=crawlCap;range.id="capSlider";cap.after(range);cap.hidden=true;
 const capText=document.createElement("output");range.after(capText);const capLabel=()=>{capText.textContent=range.value+"%"+(+range.value<=25?" Low":+range.value===50?" Medium":"");};range.oninput=capLabel;capLabel();
 $("setName").placeholder="Driver Name";$("setRoom").placeholder="Car ID";
 const origOpen=openSettings;openSettings=function(){origOpen();range.value=crawlCap;capLabel();head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";};
@@ -1314,7 +1314,7 @@ const head=$("settingsHeadlight");if(head)head.remove();
 const box=$("settingsModal").querySelector(".modal-box");
 const labels=[...box.querySelectorAll("label")];
 const headLabel=labels.find(l=>l.textContent.trim()==="HEADLIGHT");if(headLabel)headLabel.remove();
-const cap=$("capSlider");if(cap){cap.min=15;cap.step=5;}
+const cap=$("capSlider");if(cap){cap.min=25;cap.step=5;}
 const actions=box.querySelector(".modal-actions");
 const types=document.querySelector("body > .type-select");
 if(types){const label=document.createElement("label");label.textContent="Transmission";actions.before(label,types);}
@@ -1357,5 +1357,77 @@ const oldReady=updateReadyUI;updateReadyUI=function(){oldReady();if($("footStatu
 .round2-deck .sound-controls button{flex:1 1 70px!important}
 @media(max-width:650px){body:has(#settingsModal.show)>.cam-view{height:35dvh!important;min-height:160px!important}#settingsModal .modal-box{max-height:43dvh!important}}
 </style>
+<style>
+/* Round 3: use the visible viewport, with normal scrolling on short screens. */
+html{height:100%!important;overflow-x:hidden!important}
+body{box-sizing:border-box!important;min-height:100dvh!important;height:auto!important;display:flex!important;flex-direction:column!important;gap:6px!important;padding:6px 6px max(8px,env(safe-area-inset-bottom))!important;overflow-x:hidden!important}
+body>*, .round2-deck *{box-sizing:border-box}
+body>.top-bar{flex:none!important;justify-content:space-between!important;gap:6px!important}
+#backAssistant{display:inline-block;border:1px solid #64748b;border-radius:8px;background:#182536;padding:8px!important;text-decoration:none}
+#topBar #netText{white-space:normal!important}
+body>button.btn-gray{display:none!important}
+body>.cam-view{height:auto!important;min-height:0!important;flex:1 0 auto!important;overflow:visible!important}
+.camera-grid,.camera-grid[data-gear],.camera-grid[data-expanded]{height:auto!important;aspect-ratio:2.7;min-height:125px;grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1.6fr)!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;grid-template-areas:"left front back" "right front back"!important}
+.camera-tile canvas{object-fit:fill!important}
+.camera-tile span{font-size:clamp(8px,1.2vw,14px)!important;line-height:1.15!important}
+.cam-view .hud-top{position:static!important;display:flex!important;justify-content:center!important;align-items:center!important;gap:8px!important;pointer-events:none}
+body>.round2-deck{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(76px,.65fr) minmax(0,1fr)!important;gap:6px!important;align-items:center!important;flex:none!important}
+.round2-deck .deck{display:contents!important}
+.round2-deck .steer-zone{grid-column:1!important;grid-row:2!important}
+.round2-deck .mid-strip{grid-column:2!important;grid-row:2!important}
+.round2-deck .pedal-zone{grid-column:3!important;grid-row:2!important}
+.round2-deck .sound-controls{grid-column:1!important;grid-row:1!important;display:flex!important;flex-wrap:wrap!important}
+.round2-deck .sound-controls button{flex:1 1 45px!important;height:34px!important;min-height:34px!important;padding:3px!important;font-size:10px!important}
+.round2-deck .wheel-wrap{width:min(100%,170px)!important;height:auto!important;aspect-ratio:1!important;position:relative!important}
+#rpmGauge{width:min(100%,95px);aspect-ratio:1;background:radial-gradient(circle,#263342 35%,#080d14 70%);border:3px solid #758391}
+#hornCenter{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:33%;height:33%;border-radius:50%;border:1px solid #8795a3;background:#202932;color:white;font-weight:bold;font-size:clamp(8px,1.4vw,13px);z-index:3;touch-action:manipulation}
+.round2-deck .pedal-zone{display:flex!important;gap:4px!important;align-items:stretch!important}
+.round2-deck .pedal{height:clamp(85px,19dvh,150px)!important;min-height:0!important;width:50%!important}
+.pedal-label{font-size:clamp(8px,1.2vw,14px)!important;overflow-wrap:anywhere}
+.round2-deck .gear-group{display:grid!important;grid-template-columns:1fr!important;gap:2px!important;position:relative!important;background:#10151d;border:1px solid #697582;border-radius:12px;padding:5px 24px 5px 5px!important}
+.round2-deck .gear-group::before{content:none!important}
+.round2-deck .gear-group .gear-btn{min-height:23px!important;height:auto!important;min-width:25px!important;padding:2px!important;z-index:1}
+.round2-deck .gear-group .gear-btn:last-child{display:none!important}
+.round2-deck .gear-group::after{content:"";position:absolute;right:6px;top:6px;bottom:6px;width:12px;border-radius:8px;background:#030508;border:1px solid #56616e}
+.gear-knob{position:absolute;right:2px;width:22px;height:20px;z-index:2;border-radius:45%;background:linear-gradient(#f2f5f8,#65717d 45%,#b9c3cc 60%,#323a44);border:1px solid #a9b3be;pointer-events:none;transition:top .16s ease}
+.round2-deck .quick-controls{grid-column:1 / -1!important;grid-row:3!important;display:flex!important;gap:5px!important}
+.round2-deck #brakeLockBtn,.round2-deck #capBtn{min-height:38px!important;flex:1!important}
+#stopBtn{min-height:36px!important}
+#settingsModal{position:static!important;width:100%!important;max-height:none!important;flex:none!important;padding:0!important}
+#settingsModal.show{display:block!important}
+#settingsModal .modal-box{width:100%!important;max-height:45dvh!important;min-width:0!important;overflow-y:auto!important;overflow-x:hidden!important}
+#settingsModal .settings-head{position:sticky!important;top:0!important}
+body:has(#settingsModal.show)>.round2-deck,body:has(#settingsModal.show)>.foot-strip{visibility:visible!important}
+body:has(#settingsModal.show)>.cam-view{height:auto!important;min-height:0!important}
+@media(max-width:650px){
+.camera-grid,.camera-grid[data-gear],.camera-grid[data-expanded]{aspect-ratio:1.85;min-height:130px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;grid-template-areas:"front front" "back left" !important}
+.camera-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:minmax(0,1.8fr) minmax(0,1fr)!important;grid-template-areas:"front front front" "left back right"!important}
+body>.round2-deck{grid-template-columns:minmax(0,1fr) minmax(64px,.65fr) minmax(0,1fr)!important}
+.round2-deck .sound-controls{grid-column:1 / -1!important}
+.round2-deck .pedal{height:90px!important}
+.round2-deck .mid-strip{gap:3px!important}
+}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const deck=document.querySelector(".round2-deck"), modal=$("settingsModal");
+if(!deck||!modal)return;
+document.querySelector(".cam-view").after(modal);
+const sound=deck.querySelector(".sound-controls");
+$("hornBtn").hidden=true;$("hornBtn").style.display="none";
+const hub=document.createElement("button");hub.id="hornCenter";hub.type="button";hub.textContent="HORN";hub.setAttribute("aria-label","Sound horn");
+$("wheelWrap").append(hub);
+hub.addEventListener("pointerdown",e=>e.stopPropagation());
+hub.addEventListener("click",e=>{e.stopPropagation();horn();});
+const group=deck.querySelector(".gear-group"), knob=document.createElement("span");knob.className="gear-knob";group.append(knob);
+const gears=["P","R","N","D","L"];
+function positionKnob(){const i=Math.max(0,gears.indexOf(gear));knob.style.top=(5+i*20)+"%";for(const g of gears){$("g"+g).setAttribute("aria-pressed",String(g===gear));}}
+const old=updateGearUI;updateGearUI=function(){old();positionKnob();};positionKnob();
+const open=openSettings;openSettings=function(){open();modal.scrollIntoView({block:"nearest"});};
+const close=closeSettings;closeSettings=function(){close();};
+const slider=$("capSlider");if(slider){slider.min=25;slider.step=5;}
+})();
+</script>
 </body>
 </html>
