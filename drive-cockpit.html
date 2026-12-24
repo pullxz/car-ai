@@ -1422,12 +1422,26 @@ hub.addEventListener("pointerdown",e=>e.stopPropagation());
 hub.addEventListener("click",e=>{e.stopPropagation();horn();});
 const group=deck.querySelector(".gear-group"), knob=document.createElement("span");knob.className="gear-knob";group.append(knob);
 const gears=["P","R","N","D","L"];
-function positionKnob(){const i=Math.max(0,gears.indexOf(gear));knob.style.top=(5+i*20)+"%";for(const g of gears){$("g"+g).setAttribute("aria-pressed",String(g===gear));}}
-const old=updateGearUI;updateGearUI=function(){old();positionKnob();};positionKnob();
+function positionKnob(){const i=Math.max(0,gears.indexOf(gear));const button=$("g"+gears[i]);knob.style.top=(button.offsetTop+button.offsetHeight/2)+"px";knob.style.transform="translateY(-50%)";for(const g of gears){$("g"+g).setAttribute("aria-pressed",String(g===gear));}}
+const old=updateGearUI;updateGearUI=function(){old();positionKnob();};positionKnob();window.addEventListener("resize",positionKnob);
 const open=openSettings;openSettings=function(){open();modal.scrollIntoView({block:"nearest"});};
 const close=closeSettings;closeSettings=function(){close();};
 const slider=$("capSlider");if(slider){slider.min=25;slider.step=5;}
 })();
 </script>
+<style>
+@media(min-width:651px) and (max-height:700px){
+body>.cam-view{flex:1 1 auto!important;min-height:90px!important}
+.camera-grid,.camera-grid[data-gear],.camera-grid[data-expanded]{aspect-ratio:auto!important;height:100%!important;min-height:90px!important}
+.round2-deck .wheel-wrap{width:min(100%,110px)!important}
+.round2-deck .pedal{height:85px!important}
+.round2-deck .steer-hint{display:none}
+}
+.gear-knob{right:5px!important}
+.round2-deck .gear-group .gear-btn{min-height:26px!important}
+.round2-deck .sound-controls #lightBtn,.round2-deck .sound-controls #leftBtn,.round2-deck .sound-controls #rightBtn{background:#9a4a10;color:#fff}
+.round2-deck .sound-controls button.active{background:#15803d!important}
+#settingsModal .modal-box{scroll-padding-top:48px}
+</style>
 </body>
 </html>
