@@ -586,11 +586,13 @@ brakeSlider.addEventListener("keydown",e=>{
 function updateBrakeLockUI() {
   document.getElementById("brakeLockBtn").textContent = brakeLocked ? "BRAKE LOCK ON" : "BRAKE LOCK OFF";
   document.getElementById("brakeLockBtn").classList.toggle("selected", brakeLocked);
+  document.getElementById("brakeLockBtn").setAttribute("aria-pressed",String(brakeLocked));
 }
 function toggleBrakeLock() {
   if (emergencyStop) return;
   disengageAuto();
   brakeLocked = !brakeLocked;
+  AIV.write({brake:brakeLocked?"ON":"OFF"});
   brake = brakeLocked ? 100 : 0;
   if (brakeLocked) throttle = 0;
   updateBrakeLockUI(); updatePedalUI();
@@ -614,6 +616,7 @@ function setBrake(v) {
   if (emergencyStop || !simLink) return;
   disengageAuto();
   brake = brakeLocked ? 100 : Math.max(0, Math.min(100, v));
+  if(brake>0) window.lastBrakePress=Date.now();
   if (brake > 0) throttle = 0;
   updatePedalUI();
   publishDriveState();
@@ -645,10 +648,11 @@ function setGear(g) {
   if ((g==="D" || g==="R" || g==="L") && brakeLocked) { document.getElementById("footStatus").textContent="BRAKE LOCK ON — Release brake to drive."; alert("BRAKE LOCK ON — Release brake to drive."); return; } if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
   if(Math.abs(virtualSpeed)>0.5 && (g==="P" || g==="R" && gear!=="R" || g==="D" && gear!=="D")) return;
   if (emergencyStop || !simLink) return;
-  if(g!==gear && brake<=0 && !brakeLocked && v.brake!=="ON"){document.getElementById("footStatus").textContent="Press BRAKE to shift.";return;}
+  if(g!==gear && brake<=0 && !brakeLocked && v.brake!=="ON" && Date.now()>(window.lastBrakePress||0)+1500){document.getElementById("footStatus").textContent="Press BRAKE to shift.";return;}
   if(!["P","R","N","D","L"].includes(g)) return;
   disengageAuto();
   gear = g;
+  window.lastBrakePress=0;
   if (g === "P") { throttle = 0; virtualSpeed = 0; }
   if (g === "N") throttle = 0;
   updateGearUI();
@@ -900,8 +904,8 @@ function toggleSimLink() {
 function toggleAutoDrive() {
   const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL") return;
   if(autoDrive) {disengageAuto(); return;}
-  if(emergencyStop || camMode!=="sim" || !cameraOn || !simLink || cameraView!=="FRONT" || wheelDragging) {
-    document.getElementById("footStatus").textContent="Auto requires front HUD, camera and sim link ON";
+  if(emergencyStop || brakeLocked || camMode!=="sim" || !cameraOn || !simLink || cameraView!=="FRONT" || wheelDragging) {
+    document.getElementById("footStatus").textContent="Release brake lock and use the front view for Auto Drive.";
     return;
   }
   brakeLocked=false; updateBrakeLockUI(); gear="D"; updateGearUI();
@@ -1086,7 +1090,9 @@ parkingBtn.className="btn-gray"; parkingBtn.style.cssText="margin:6px;padding:8p
 document.querySelector(".cam-view").before(parkingBtn);
 parkingBtn.onclick=()=>{const v=AIV.read();if(!AIV.unlocked(v.room)||Math.abs(virtualSpeed)>0.5)return; AIV.write({brake:v.brake==="ON"?"OFF":"ON"});syncUnified();};
 function syncUnified(){
- const v=AIV.read(); parkingBtn.textContent="PARKING BRAKE: "+v.brake+" (tap to toggle)"; transmission=["AUTO","CVT","DCT","EV"].includes(v.transmission)?v.transmission:"AUTO";
+ const v=AIV.read();
+ if(!emergencyStop && brakeLocked !== (v.brake==="ON")){brakeLocked=v.brake==="ON";brake=brakeLocked?100:0;if(brakeLocked){throttle=0;disengageAuto();}updateBrakeLockUI();}
+ parkingBtn.textContent="PARKING BRAKE: "+v.brake+" (tap to toggle)"; transmission=["AUTO","CVT","DCT","EV"].includes(v.transmission)?v.transmission:"AUTO";
  if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL"){
    if(autoDrive)disengageAuto(); throttle=0; brake=100;
  } else if(v.gear && ["P","R","N","D","L"].includes(v.gear)) { gear=v.gear; }
