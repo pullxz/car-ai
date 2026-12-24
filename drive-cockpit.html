@@ -459,7 +459,7 @@ function updateCapUI() {
 
 function updateReadyUI() {
   const shared=AIV.read(); const allowed=AIV.unlocked(shared.room);
-  if(!allowed || shared.engine!=="ON" || shared.transmission==="MANUAL"){document.getElementById("readyChip").textContent="DRIVE BLOCKED"; document.getElementById("footStatus").textContent="Unlock and start engine in Assistant; MANUAL is stationary only."; return;}
+  if(!allowed || shared.engine!=="ON" || shared.transmission==="MANUAL"){document.getElementById("readyChip").textContent="DRIVE BLOCKED"; document.getElementById("footStatus").textContent="Drive unavailable while locked or engine is off."; return;}
   document.getElementById("readyChip").textContent = emergencyStop ? "🚨 E-STOP" : "UNLOCKED ✅";
   document.getElementById("footStatus").textContent = emergencyStop ? "E-STOP active. Tap RESET E-STOP to resume." : "Simulation ready. Slide throttle; slide brake to apply.";
   document.getElementById("stopBtn").textContent = emergencyStop ? "RESET E-STOP" : "🚨 E-STOP";
@@ -533,7 +533,7 @@ window.addEventListener("touchmove", wheelPointerMove, { passive: false });
 window.addEventListener("touchend", wheelPointerUp);
 
 function updateSteerUI() {
-  const angleDeg = (steer / 100) * 90;
+  const angleDeg = (steer / 100) * 180;
   wheelSvg.style.transform = `rotate(${angleDeg}deg)`;
   steerAngleBadge.textContent = Math.round(angleDeg) + "°";
 }
@@ -601,7 +601,7 @@ function toggleCap() {
   updateCapUI(); updatePedalUI();
 }
 function setThrottle(v) {
-  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||shared.brake==="ON") return;
+  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL") return;
   if (emergencyStop || !simLink || !cameraOn || brakeLocked) return;
   disengageAuto();
   throttle = Math.max(0, Math.min(capEnabled ? crawlCap : 100, v));
@@ -642,7 +642,7 @@ function updateGearUI() {
 
 function setGear(g) {
   const v=AIV.read();
-  if ((g==="D" || g==="R" || g==="L") && (v.brake==="ON" || brakeLocked)) { document.getElementById("footStatus").textContent="BRAKE LOCK ON — Release brake to drive."; alert("BRAKE LOCK ON — Release brake to drive."); return; } if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
+  if ((g==="D" || g==="R" || g==="L") && brakeLocked) { document.getElementById("footStatus").textContent="BRAKE LOCK ON — Release brake to drive."; alert("BRAKE LOCK ON — Release brake to drive."); return; } if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL") return;
   if(Math.abs(virtualSpeed)>0.5 && (g==="P" || g==="R" && gear!=="R" || g==="D" && gear!=="D")) return;
   if (emergencyStop || !simLink) return;
   if(g!==gear && brake<=0 && !brakeLocked && v.brake!=="ON"){document.getElementById("footStatus").textContent="Press BRAKE to shift.";return;}
@@ -688,7 +688,7 @@ function publishDriveState(isEmergency = false) {
 /* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
 function updateSimPhysics() {
   const shared=AIV.read();
-  if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||shared.brake==="ON"){if(autoDrive)disengageAuto(); throttle=0; brake=100; virtualSpeed*=0.90; if(Math.abs(virtualSpeed)<0.2)virtualSpeed=0;}
+  if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||false){if(autoDrive)disengageAuto(); throttle=0; brake=100; virtualSpeed*=0.90; if(Math.abs(virtualSpeed)<0.2)virtualSpeed=0;}
 
   if(autoDrive) updateAutoDrive();
   if (emergencyStop) { throttle = 0; brake = 100; virtualSpeed = 0; }
@@ -898,7 +898,7 @@ function toggleSimLink() {
   updateCameraUI();
 }
 function toggleAutoDrive() {
-  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||shared.brake==="ON") return;
+  const shared=AIV.read(); if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL") return;
   if(autoDrive) {disengageAuto(); return;}
   if(emergencyStop || camMode!=="sim" || !cameraOn || !simLink || cameraView!=="FRONT" || wheelDragging) {
     document.getElementById("footStatus").textContent="Auto requires front HUD, camera and sim link ON";
@@ -1190,7 +1190,7 @@ if(auto){const label=document.createElement("label");label.textContent="Auto Dri
 const head=document.createElement("button");head.id="settingsHeadlight";head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";head.onclick=()=>{toggleLights();head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";};
 box.querySelector(".modal-actions").before(head);
 const cap=box.querySelector("#setCap"); const range=document.createElement("input");range.type="range";range.min=15;range.max=100;range.step=5;range.value=crawlCap;range.id="capSlider";cap.after(range);cap.hidden=true;
-const capText=document.createElement("output");range.after(capText);const capLabel=()=>{capText.textContent=range.value+"%"+(+range.value===50?" Medium":"");};range.oninput=capLabel;capLabel();
+const capText=document.createElement("output");range.after(capText);const capLabel=()=>{capText.textContent=range.value+"%"+(+range.value<=25?" Low":+range.value===50?" Medium":"");};range.oninput=capLabel;capLabel();
 $("setName").placeholder="Driver Name";$("setRoom").placeholder="Car ID";
 const origOpen=openSettings;openSettings=function(){origOpen();range.value=crawlCap;capLabel();head.textContent=lightsOn?"HEADLIGHT ON":"HEADLIGHT OFF";};
 const origSave=saveSettings;saveSettings=function(){let val=Number(range.value);if(![...cap.options].some(o=>+o.value===val))cap.add(new Option(val+"%",String(val)));cap.value=String(val);origSave();};
@@ -1250,6 +1250,88 @@ const label=box.querySelector('label[for=""]'); // labels are kept with their fi
 const cap=$("setCap");if(cap)cap.hidden=true;
 const back=$("backAssistant");
 back.addEventListener("click",e=>{if(!e.defaultPrevented){try{screen.orientation?.unlock?.();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch{}}});
+})();
+</script>
+<style>
+/* Round 2: responsive layout; no orientation lock or fullscreen request. */
+html{height:auto!important;overflow-x:hidden!important}
+body{display:flex!important;flex-direction:column!important;gap:6px!important;height:auto!important;min-height:100dvh!important;overflow:visible!important;padding:6px!important;max-width:100%;background:#080c12}
+body>.top-bar{display:flex!important;align-items:center;flex-wrap:wrap;gap:6px;justify-content:space-between;min-height:44px!important;flex:none}
+#topBar>div{padding:0!important;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#topBar #netText{font-size:12px;white-space:nowrap}
+#backAssistant{font-size:13px!important;padding:8px!important}
+#sharedDriver{display:inline!important;font-size:11px!important;white-space:normal!important}
+body>.cam-view{display:block!important;position:relative!important;margin:0!important;width:100%!important;flex:none!important;min-height:0!important;height:clamp(230px,48vh,560px)!important;overflow:hidden}
+.camera-grid,.camera-grid[data-gear],.camera-grid[data-expanded]{display:grid!important;width:100%;height:100%;gap:4px;grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1.6fr)!important;grid-template-rows:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"left front back" "right front back"!important}
+.camera-tile{position:relative!important;min-width:0!important;min-height:0!important;overflow:hidden!important}
+.camera-tile canvas{width:100%!important;height:100%!important;object-fit:fill!important}
+.camera-tile span{position:absolute!important;top:3px!important;bottom:auto!important;left:3px!important;right:auto!important;font-size:clamp(9px,1.2vw,14px)!important;white-space:normal!important;max-width:calc(100% - 6px)!important;background:#101820e8!important;color:white!important}
+.cam-view .hud-top{position:absolute!important;top:auto!important;bottom:4px!important;left:calc(19.6% + 4px)!important;right:auto!important;display:flex!important;gap:4px!important;pointer-events:none}
+.hud-right{display:flex!important;gap:4px!important}
+body>.round2-deck{display:grid!important;grid-template-columns:minmax(100px,1fr) minmax(0,1.4fr) minmax(110px,1fr);gap:8px;align-items:center;flex:none}
+.round2-deck .deck{display:contents!important}
+.round2-deck .steer-zone,.round2-deck .pedal-zone,.round2-deck .mid-strip,.round2-deck .sound-controls,.round2-deck .quick-controls{grid-area:auto!important;min-width:0;position:static!important;overflow:visible!important;margin:0!important}
+.round2-deck .steer-zone{display:flex!important;flex-direction:column;align-items:center;justify-content:center;padding:4px}
+.round2-deck .wheel-wrap{width:min(100%,150px)!important;height:auto!important;max-height:none!important;aspect-ratio:1;touch-action:none}
+.round2-deck .pedal-zone{display:flex!important;flex-direction:row!important;align-items:stretch;gap:6px;padding:4px}
+.round2-deck .pedal{width:50%!important;height:105px!important;min-height:80px!important;touch-action:none}
+.round2-deck .mid-strip{display:flex!important;flex-direction:column!important;align-items:stretch;gap:5px}
+.round2-deck .gear-group{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;justify-content:center;gap:3px;touch-action:manipulation}
+.round2-deck .gear-group::before{width:100%;content:"GEAR GATE";text-align:center}
+.round2-deck .gear-btn{width:auto!important;min-width:30px!important;min-height:34px!important;height:auto!important;flex:1 0 25px}
+.round2-deck .sound-controls,.round2-deck .quick-controls{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:5px;justify-content:center}
+.round2-deck .sound-controls button{height:36px!important;min-height:36px!important;flex:1 1 65px!important;font-size:11px!important}
+.round2-deck #muteBtn{display:none!important}
+.round2-deck #cameraControls{display:none!important}
+body>.foot-strip{display:flex!important;flex-wrap:wrap;gap:6px;flex:none}
+#settingsModal{position:fixed!important;inset:auto 0 0 auto!important;width:min(380px,48vw)!important;height:auto!important;max-height:45dvh!important;padding:4px!important;background:transparent!important;z-index:10000}
+#settingsModal.show{display:block!important}
+#settingsModal .modal-box{width:100%!important;max-width:none!important;max-height:44dvh!important;height:auto!important;margin:0!important;overflow-y:auto!important;overflow-x:hidden!important;background:#142235!important}
+#settingsModal .settings-head{position:sticky!important;top:0!important;background:#142235!important;z-index:3}
+#settingsModal .modal-actions{display:flex!important}
+#settingsHeadlight{display:none!important}
+body:has(#settingsModal.show)>.round2-deck,body:has(#settingsModal.show)>.foot-strip{visibility:hidden}
+body:has(#settingsModal.show)>.cam-view{height:clamp(140px,42dvh,420px)!important}
+@media(max-width:650px){
+body>.cam-view{height:clamp(240px,44dvh,420px)!important}
+.camera-grid,.camera-grid[data-gear],.camera-grid[data-expanded]{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"front front" "back left" "back right"!important}
+.cam-view .hud-top{left:4px!important;bottom:4px!important}
+body>.round2-deck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+.round2-deck .steer-zone{grid-column:1!important;grid-row:1!important}
+.round2-deck .pedal-zone{grid-column:2!important;grid-row:1!important}
+.round2-deck .mid-strip{grid-column:1 / -1!important;grid-row:2!important}
+.round2-deck .sound-controls,.round2-deck .quick-controls{grid-column:1 / -1!important}
+#settingsModal{width:100%!important;max-height:43dvh!important}
+#settingsModal .modal-box{max-height:42dvh!important}
+}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const back=$("backAssistant"), header=$("topBar"), holder=back.parentElement;
+header.prepend(holder);
+const deck=document.createElement("section");deck.className="round2-deck";
+document.querySelector(".cam-view").after(deck);
+for(const el of [document.querySelector(".deck"),document.querySelector(".mid-strip"),document.querySelector("body > .sound-controls"),document.querySelector("body > .quick-controls:not(#cameraControls)")]) if(el)deck.append(el);
+const head=$("settingsHeadlight");if(head)head.remove();
+const box=$("settingsModal").querySelector(".modal-box");
+const labels=[...box.querySelectorAll("label")];
+const headLabel=labels.find(l=>l.textContent.trim()==="HEADLIGHT");if(headLabel)headLabel.remove();
+const cap=$("capSlider");if(cap){cap.min=15;cap.step=5;}
+const knob=deck.querySelector(".gear-group > button:last-child");if(knob&&!knob.id){knob.textContent="SHIFT";knob.setAttribute("aria-label","Cycle gear P R N D L");}
+const wheel=$("wheelSvg");
+wheel.innerHTML=`<defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#79818a"/><stop offset=".3" stop-color="#171b20"/><stop offset=".7" stop-color="#30363d"/><stop offset="1" stop-color="#080b10"/></linearGradient><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#aeb8c3"/><stop offset="1" stop-color="#414a55"/></linearGradient></defs>
+<circle cx="60" cy="60" r="49" fill="#111820" stroke="#080a0d" stroke-width="16"/>
+<circle cx="60" cy="60" r="49" fill="none" stroke="url(#rim)" stroke-width="13"/>
+<path d="M15 47 L43 49 51 56 69 56 77 49 105 47 102 62 79 68 70 79 68 103 52 103 50 79 41 68 18 62Z" fill="url(#metal)" stroke="#111820" stroke-width="2"/>
+<path d="M42 49 Q60 39 78 49 L80 65 Q76 79 60 81 Q44 79 40 65Z" fill="url(#rim)" stroke="#111820" stroke-width="2"/>
+<ellipse cx="60" cy="61" rx="9" ry="5" fill="#171d24" stroke="#9ca3af"/>
+<path d="M57 61 L60 58 63 61 60 64Z" fill="#cbd5e1"/>
+<rect x="57" y="5" width="6" height="9" rx="2" fill="#e04b43"/>`;
+wheel.style.transition="transform 45ms linear";
+const group=deck.querySelector(".gear-group");
+group.setAttribute("aria-label","Gear gate");
+const oldReady=updateReadyUI;updateReadyUI=function(){oldReady();if($("footStatus").textContent.includes("MANUAL is stationary"))$("footStatus").textContent="Drive unavailable while locked or engine is off.";};
 })();
 </script>
 </body>
