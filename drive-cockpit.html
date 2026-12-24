@@ -1094,7 +1094,7 @@ function syncUnified(){
  if(!AIV.unlocked(v.room)||v.engine!=="ON"||v.transmission==="MANUAL"){
    if(autoDrive)disengageAuto(); throttle=0; brake=100;
  } else if(v.gear && ["P","R","N","D","L"].includes(v.gear)) { gear=v.gear; }
- updateTransUI(); updateGearUI(); updatePedalUI(); updateReadyUI();
+ if(!document.getElementById("settingsModal").classList.contains("show")) updateTransUI(); updateGearUI(); updatePedalUI(); updateReadyUI();
 }
 syncUnified();
 window.addEventListener("storage",e=>{if(e.key==="aiv_shared_profile_v1"){const p=AIV.getProfile();if(p){ROOM=p.room;DRIVER_NAME=p.name;document.getElementById("sharedDriver").textContent=" · "+DRIVER_NAME+" | "+ROOM;}} if(e.key==="aiv_unified_sim_v2")syncUnified();});
