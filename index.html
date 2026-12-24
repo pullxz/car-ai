@@ -1186,21 +1186,34 @@ function sendText() {
 sendBtn.addEventListener("click", sendText);
 textInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
 
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognition=null, micBusy=false;
+// Browser speech recognition may use a network service; never auto-send transcripts.
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null,micBusy=false,micTimer=null;
 function micStatus(on){micBusy=on;micBtn.classList.toggle("recording",on);micBtn.setAttribute("aria-pressed",String(on));micBtn.setAttribute("aria-label",on?"Stop listening":"Start microphone");micBtn.title=on?"Stop listening":"Voice input";}
 micBtn.addEventListener("click",()=>{
-  if(micBusy){try{recognition.stop();}catch(e){} return;}
-  if(!SpeechRecognition){aiReply("Mic not supported in this browser. Type your message or use a supported browser.");return;}
-  try{
-    if(window.speechSynthesis)window.speechSynthesis.cancel();
-    recognition=new SpeechRecognition();recognition.lang="en-US";recognition.continuous=false;recognition.interimResults=false;
-    recognition.onstart=()=>{micStatus(true);addMsg("🎤 Listening...","ai");};
-    recognition.onresult=e=>{let words="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)words+=e.results[i][0].transcript+" ";if(words.trim()){textInput.value=(textInput.value+" "+words.trim()).trim();textInput.dispatchEvent(new Event("input",{bubbles:true}));}};
-    recognition.onerror=e=>{micStatus(false);aiReply(e.error==="not-allowed"||e.error==="service-not-allowed"?"Microphone permission denied. Check browser site permissions.":e.error==="no-speech"?"No speech detected. Tap the mic to try again.":"Voice input unavailable: "+e.error);};
-    recognition.onend=()=>{micStatus(false);};
-    micStatus(true);recognition.start();
-  }catch(e){micStatus(false);aiReply("Could not start microphone. Check browser permissions and try again.");}
+ if(micBusy){try{recognition.stop();}catch(e){}return;}
+ if(!window.isSecureContext){aiReply("Mic requires HTTPS and microphone permission.");return;}
+ if(!SpeechRecognition){aiReply("Mic not supported in this browser. Use keyboard dictation or type your message.");return;}
+ try{
+  if(window.speechSynthesis)window.speechSynthesis.cancel();
+  const rec=new SpeechRecognition();recognition=rec;
+  rec.lang="en-US";rec.continuous=false;rec.interimResults=true;
+  let finalText="",interim="",heard=false,failed=false;
+  const original=textInput.value;
+  function finish(){clearTimeout(micTimer);if(rec===recognition){recognition=null;micStatus(false);}}
+  rec.onstart=()=>{micStatus(true);aiReply("Listening… speak now. Tap mic to stop.");};
+  rec.onresult=e=>{
+   heard=true;finalText="";interim="";
+   for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t+" ";else interim+=t;}
+   textInput.value=(original+" "+finalText+interim).trim();
+   textInput.dispatchEvent(new Event("input",{bubbles:true}));
+  };
+  rec.onerror=e=>{failed=true;finish();aiReply(e.error==="not-allowed"||e.error==="service-not-allowed"?"Mic permission denied. Allow microphone in browser and device settings.":e.error==="network"?"Speech service network error. Check internet and try again.":e.error==="no-speech"?"No speech detected. Check microphone and network, then retry.":"Voice input unavailable ("+e.error+"). Try keyboard dictation or type.");};
+  rec.onend=()=>{finish();if(!heard&&!failed)aiReply("No speech received. Check mic permission, network and browser support, then retry.");};
+  micStatus(true);
+  micTimer=setTimeout(()=>{if(rec===recognition){failed=true;try{rec.abort();}catch(e){}finish();aiReply("Speech recognition timed out. Check microphone permission and network, then retry.");}},15000);
+  rec.start();
+ }catch(e){clearTimeout(micTimer);recognition=null;micStatus(false);aiReply("Could not start microphone. Check browser permissions and try again.");}
 });
 
 // Read-only, same-browser simulation snapshot. Never used for authorization or commands.
