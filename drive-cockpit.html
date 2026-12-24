@@ -1491,5 +1491,21 @@ body>.round2-deck{grid-template-columns:minmax(0,1fr) minmax(80px,.85fr) minmax(
  }
 })();
 </script>
+<style>
+/* Round 4: keep FRONT and BACK dominant, with both side views visible. */
+@media(max-width:600px){
+.camera-grid,.camera-grid[data-gear],.camera-grid[data-expanded],.camera-grid[data-gear="R"]{
+ grid-template-columns:minmax(0,2fr) minmax(0,1fr)!important;
+ grid-template-rows:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr)!important;
+ grid-template-areas:"front front" "back left" "back right"!important;
+ aspect-ratio:1.55!important;
+}
+}
+.round2-deck .gear-group::before{
+ clip-path:polygon(0 0,65% 0,65% 18%,100% 18%,100% 40%,65% 40%,65% 60%,100% 60%,100% 80%,65% 80%,65% 100%,0 100%);
+}
+.round2-deck .gear-group{touch-action:manipulation!important}
+.round2-deck .gear-group .gear-btn{touch-action:manipulation!important}
+</style>
 </body>
 </html>
