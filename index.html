@@ -126,7 +126,7 @@
   <span style="font-size:12px">Simulation only</span>
 </div>
 <div id="sharedProfileLabel" style="margin:4px 14px;font-size:12px;color:#cbd5e1"></div>
-<div id="cockpitSnapshot" style="margin:8px 14px;padding:10px;border:1px solid #64748b;border-radius:8px;font-size:13px">Cockpit simulation: no recent snapshot.</div>
+<div id="cockpitSnapshot" style="margin:8px 14px;padding:10px;border:1px solid #64748b;border-radius:8px;font-size:13px">Drive Mode simulation: no recent snapshot.</div>
 
 <div class="status-panel">
   <div class="stat"><div class="label" id="l-engine">ENGINE</div><div class="value" id="v-engine">OFF</div></div>
@@ -725,7 +725,7 @@ function updateUI() {
   document.getElementById("l-engine").textContent = isEV ? "POWER" : "ENGINE";
   document.getElementById("l-fuel").textContent = isEV ? "BATTERY %" : "FUEL";
   document.getElementById("l-temp").textContent = isEV ? "PACK °C" : "TEMP";
-  document.getElementById("l-rpm").textContent = isEV ? "RANGE km" : "RPM";
+  document.getElementById("l-rpm").textContent = "RPM";
 
   const engVal = isEV ? (car.power || car.engine) : car.engine;
   setVal("v-engine", engVal, engVal === "ON" ? "on" : "off");
@@ -1199,13 +1199,13 @@ function showCockpitSnapshot() {
     const raw = localStorage.getItem("aiv_cockpit_snapshot_v1");
     const v = raw ? JSON.parse(raw) : null;
     if (!v || !Number.isFinite(v.time) || Date.now() - v.time > 10000 || Date.now() < v.time) {
-      el.textContent = "Cockpit simulation: no recent snapshot.";
+      el.textContent = "Drive Mode simulation: no recent snapshot.";
       return;
     }
-    el.textContent = "Cockpit simulation (read only): " + Number(v.speed).toFixed(1) +
+    el.textContent = "Drive Mode simulation (read only): " + Number(v.speed).toFixed(1) +
       " km/h | Gear " + String(v.gear) + " | Brake " + Number(v.brake).toFixed(0) +
       "% | Throttle " + Number(v.throttle).toFixed(0) + "% | E-stop " + (v.estop ? "ON" : "OFF");
-  } catch(e) { el.textContent = "Cockpit simulation: unavailable."; }
+  } catch(e) { el.textContent = "Drive Mode simulation: unavailable."; }
 }
 window.addEventListener("storage", e=>{if(e.key==="aiv_shared_profile_v1"){const p=AIV.getProfile();if(p){OWNER_NAME=p.name;ROOM=p.room;refreshTopics();updateAuthBadge();}} showCockpitSnapshot(); if(e.key==="aiv_unified_sim_v2"){const v=AIV.read(); if(v.room===ROOM){car.gear=v.gear;car.brake=v.brake;updateUI();}}});
 setInterval(showCockpitSnapshot, 2000);
