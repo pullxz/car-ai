@@ -688,7 +688,7 @@ function publishDriveState(isEmergency = false) {
 /* ---------- GAME VIRTUAL HUD & SIM PHYSICS ---------- */
 function updateSimPhysics() {
   const shared=AIV.read();
-  if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"||false){if(autoDrive)disengageAuto(); throttle=0; brake=100; virtualSpeed*=0.90; if(Math.abs(virtualSpeed)<0.2)virtualSpeed=0;}
+  if(!AIV.unlocked(shared.room)||shared.engine!=="ON"||shared.transmission==="MANUAL"){if(autoDrive)disengageAuto(); throttle=0; brake=100; virtualSpeed*=0.90; if(Math.abs(virtualSpeed)<0.2)virtualSpeed=0;}
 
   if(autoDrive) updateAutoDrive();
   if (emergencyStop) { throttle = 0; brake = 100; virtualSpeed = 0; }
@@ -1127,13 +1127,6 @@ publishDriveState();
  // Reverse automatically gives the rear view priority; manual expansion is also available.
  let lastGear=gear;
  setInterval(()=>{if(gear!==lastGear){grid.dataset.expanded="";lastGear=gear;}},100);
- // Browser orientation locking requires a user gesture and platform support.
- const fs=document.createElement("button");fs.className="chip";fs.textContent="⛶ Landscape";fs.title="Full screen landscape";
- top.insertBefore(fs,top.querySelector("button"));
- fs.onclick=async()=>{try{if(!document.fullscreenElement && document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();if(screen.orientation && screen.orientation.lock)await screen.orientation.lock("landscape");}catch(e){document.getElementById("footStatus").textContent="Landscape lock unavailable in this browser; rotate device if needed.";}}
- // Try on entry where permitted; the button provides a user-gesture fallback.
- try{if(screen.orientation && screen.orientation.lock)screen.orientation.lock("landscape").catch(()=>{});}catch(e){}
- back.addEventListener("click",e=>{if(e.defaultPrevented)return;try{screen.orientation?.unlock?.();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(err){}});
  // Camera view selection is display-only; no device camera or network is used.
 }
 
@@ -1318,6 +1311,14 @@ const box=$("settingsModal").querySelector(".modal-box");
 const labels=[...box.querySelectorAll("label")];
 const headLabel=labels.find(l=>l.textContent.trim()==="HEADLIGHT");if(headLabel)headLabel.remove();
 const cap=$("capSlider");if(cap){cap.min=15;cap.step=5;}
+const actions=box.querySelector(".modal-actions");
+const types=document.querySelector("body > .type-select");
+if(types){const label=document.createElement("label");label.textContent="Transmission";actions.before(label,types);}
+const auto=deck.querySelector(".quick-controls:not(#cameraControls)");
+if(auto){const label=document.createElement("label");label.textContent="Auto Drive";actions.before(label,auto);}
+const open=openSettings;openSettings=function(){open();window.scrollTo(0,0);};
+const capOut=box.querySelector("output");if(capOut&&cap){const label=()=>{capOut.textContent=cap.value+"% "+(+cap.value<=25?"Low":+cap.value===50?"Medium":"High");};cap.addEventListener("input",label);label();}
+
 const knob=deck.querySelector(".gear-group > button:last-child");if(knob&&!knob.id){knob.textContent="SHIFT";knob.setAttribute("aria-label","Cycle gear P R N D L");}
 const wheel=$("wheelSvg");
 wheel.innerHTML=`<defs><linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#79818a"/><stop offset=".3" stop-color="#171b20"/><stop offset=".7" stop-color="#30363d"/><stop offset="1" stop-color="#080b10"/></linearGradient><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#aeb8c3"/><stop offset="1" stop-color="#414a55"/></linearGradient></defs>
@@ -1334,5 +1335,20 @@ group.setAttribute("aria-label","Gear gate");
 const oldReady=updateReadyUI;updateReadyUI=function(){oldReady();if($("footStatus").textContent.includes("MANUAL is stationary"))$("footStatus").textContent="Drive unavailable while locked or engine is off.";};
 })();
 </script>
+<style>
+/* Settings controls remain in the panel; the camera stays visible above it. */
+#settingsModal .type-select{display:flex!important;flex-wrap:wrap;gap:4px;padding:4px 0}
+#settingsModal .type-select button{min-width:42px;min-height:36px}
+#settingsModal .quick-controls{display:flex!important;padding:4px 0}
+#settingsModal .quick-controls button{width:100%;min-height:38px}
+#settingsModal .modal-box{max-height:40dvh!important}
+#settingsModal .settings-head{display:flex;justify-content:space-between;align-items:center}
+#settingsModal .settings-x{flex:none}
+#settingsModal .modal-actions{position:static}
+#rpmGauge{max-width:100%;min-width:0}
+.round2-deck .steer-zone{gap:4px}
+.round2-deck .sound-controls button{flex:1 1 70px!important}
+@media(max-width:650px){body:has(#settingsModal.show)>.cam-view{height:35dvh!important;min-height:160px!important}#settingsModal .modal-box{max-height:43dvh!important}}
+</style>
 </body>
 </html>
