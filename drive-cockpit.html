@@ -528,9 +528,7 @@ wheelWrap.addEventListener("pointerdown", wheelPointerDown);
 window.addEventListener("pointermove", wheelPointerMove);
 window.addEventListener("pointerup", wheelPointerUp);
 window.addEventListener("pointercancel", wheelPointerUp);
-wheelWrap.addEventListener("touchstart", wheelPointerDown, { passive: false });
-window.addEventListener("touchmove", wheelPointerMove, { passive: false });
-window.addEventListener("touchend", wheelPointerUp);
+
 
 function updateSteerUI() {
   const angleDeg = (steer / 100) * 180;
@@ -1322,7 +1320,10 @@ const types=document.querySelector("body > .type-select");
 if(types){const label=document.createElement("label");label.textContent="Transmission";actions.before(label,types);}
 const auto=deck.querySelector(".quick-controls:not(#cameraControls)");
 if(auto){const label=document.createElement("label");label.textContent="Auto Drive";actions.before(label,auto);}
-const open=openSettings;openSettings=function(){open();window.scrollTo(0,0);};
+let draftType=transmission;
+const open=openSettings;openSettings=function(){open();draftType=transmission;updateTransUI();window.scrollTo(0,0);};
+for(const t of ["AUTO","CVT","DCT","EV"]){$("type"+t).onclick=()=>{draftType=t;for(const k of ["AUTO","CVT","DCT","EV"]){$("type"+k).classList.toggle("active",k===t);$("type"+k).setAttribute("aria-pressed",String(k===t));}};}
+const save=saveSettings;saveSettings=function(){const chosen=draftType;save();if(!$("settingsModal").classList.contains("show"))setCarType(chosen);};
 const capOut=box.querySelector("output");if(capOut&&cap){const label=()=>{capOut.textContent=cap.value+"% "+(+cap.value<=25?"Low":+cap.value===50?"Medium":"High");};cap.addEventListener("input",label);label();}
 
 const knob=deck.querySelector(".gear-group > button:last-child");if(knob&&!knob.id){knob.textContent="SHIFT";knob.setAttribute("aria-label","Cycle gear P R N D L");}
