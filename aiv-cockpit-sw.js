@@ -1,5 +1,5 @@
 // Local simulation assets only; no external requests are cached.
-const CACHE="aiv-drive-mode-v2";
+const CACHE="aiv-drive-round2-v1";
 const ASSETS=["./drive-cockpit.html","./aiv-unified.js","./index.html"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(self.clients.claim());});
