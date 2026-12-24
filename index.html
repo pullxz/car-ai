@@ -1278,5 +1278,19 @@ const oldBadge=updateAuthBadge;updateAuthBadge=function(){oldBadge();refresh();}
 refresh();setInterval(refresh,500);
 })();
 </script>
+<style>
+/* Round 4: preserve Assistant controls and scrolling on narrow / desktop-mode screens. */
+html,body{max-width:100%;overflow-x:hidden!important}
+#assistantScroll{min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important}
+#assistantScroll button{max-width:100%}
+body{padding-bottom:env(safe-area-inset-bottom)}
+</style>
+<script>
+(()=>{
+ const v=window.visualViewport;
+ if(navigator.maxTouchPoints>0&&v&&v.scale>0&&v.scale<0.8)
+   document.documentElement.style.zoom=String(Math.min(1.6,1/Math.sqrt(v.scale)));
+})();
+</script>
 </body>
 </html>
