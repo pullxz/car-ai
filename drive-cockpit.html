@@ -262,8 +262,8 @@ html body>.round2-deck .wheel-wrap{width:min(100%,32vmin)!important;height:auto!
 html body>.round2-deck .mid-strip{grid-area:1/2/2/3!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:stretch!important;min-width:0!important;min-height:0!important;padding:3px!important;gap:4px!important}
 html body>.round2-deck .gear-group{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:2px!important;min-width:0!important}
 html body>.round2-deck .gear-btn{min-width:0!important;width:100%!important;height:auto!important;min-height:28px!important}
-html body>.round2-deck .quick-controls{grid-area:1/2/2/3!important;align-self:end!important;display:flex!important;flex-direction:column!important;gap:3px!important;position:relative!important;z-index:5!important;padding:2px!important}
-html body>.round2-deck .mid-strip{justify-content:flex-start!important}
+html body>.round2-deck .mid-strip .quick-controls{grid-area:auto!important;align-self:end!important;display:flex!important;flex-direction:column!important;gap:3px!important;position:relative!important;z-index:5!important;padding:2px!important}
+html body>.round2-deck .mid-strip{justify-content:center!important}
 html body>.round2-deck #brakeLockBtn,html body>.round2-deck #capBtn,html body>.round2-deck #modeLabel{border:1px solid #64748b!important;border-radius:12px!important;background:linear-gradient(#33465e,#142234)!important;color:#e2e8f0!important;padding:4px!important;text-align:center!important;font-weight:bold!important}
 html body>.round2-deck #r9gauges{grid-area:1/3/2/4!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:0!important}
 html body>.round2-deck .pedal-zone{grid-area:1/4/2/5!important;display:flex!important;flex-direction:row!important;align-items:stretch!important;min-width:0!important;min-height:0!important}
@@ -1600,7 +1600,7 @@ orientation();window.addEventListener('resize',orientation);window.addEventListe
 if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',orientation);
 const deck=document.querySelector('.round2-deck'),bar=$('topBar');
 bar.append($('stopBtn'));$('stopBtn').classList.add('r9-header-stop');bar.insertBefore($('stopBtn'),bar.lastElementChild);
-const mode=$('modeLabel'); const quick=$('brakeLockBtn').parentElement; quick.append(mode);
+const mode=$('modeLabel'); const quick=$('brakeLockBtn').parentElement; $('gP').closest('.mid-strip').append(quick); quick.append(mode);
 const gauges=document.createElement('div');gauges.id='r9gauges';deck.append(gauges);
 function gauge(max,step,label,id){
  let ticks='';
