@@ -514,36 +514,30 @@ function getClientX(e) {
 }
 
 let r9Angle=0, r9Last=0, r9Return=0;
-let r11Pointer=null,r11LastAngle=0,r11LastTime=0;
-function r11Polar(e){
- const r=wheelWrap.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);
- return Math.atan2(y,x)*180/Math.PI;
-}
 function wheelPointerDown(e) {
- if(emergencyStop || !simLink || !cameraOn || e.target.closest("#hornCenter")) return;
- if(r11Pointer!==null)return;
- disengageAuto();e.preventDefault();cancelAnimationFrame(r9Return);
- wheelDragging=true;r11Pointer=e.pointerId;r11LastAngle=r11Polar(e);r11LastTime=performance.now();
+  if(emergencyStop || !simLink || !cameraOn || e.target.closest("#hornCenter")) return;
+  disengageAuto(); e.preventDefault(); cancelAnimationFrame(r9Return);
+  wheelDragging=true; r9Last=getClientX(e);
 }
 function wheelPointerMove(e) {
- if(!wheelDragging||e.pointerId!==r11Pointer||autoDrive||!simLink)return;
- e.preventDefault();const a=r11Polar(e);let d=a-r11LastAngle;
- if(d>180)d-=360;if(d< -180)d+=360;
- r9Angle+=d;r11LastAngle=a;
- steer=Math.max(-100,Math.min(100,r9Angle/180*100));
- updateSteerUI();publishDriveState();
+  if(!wheelDragging || autoDrive || !simLink) return;
+  e.preventDefault(); const x=getClientX(e);
+  r9Angle+=(x-r9Last)*3; r9Last=x;
+  steer=Math.max(-100,Math.min(100,r9Angle/1.8));
+  updateSteerUI(); publishDriveState();
 }
-function wheelPointerUp(e) {
- if(!wheelDragging||e.pointerId!==r11Pointer)return;
- wheelDragging=false;r11Pointer=null;let last=performance.now();
- function center(now){
-  if(wheelDragging)return;
-  const dt=Math.min(50,now-last);last=now;r9Angle*=Math.exp(-dt/180);
-  if(Math.abs(r9Angle)<0.5)r9Angle=0;
-  steer=Math.max(-100,Math.min(100,r9Angle/180*100));updateSteerUI();publishDriveState();
-  if(r9Angle)r9Return=requestAnimationFrame(center);
- }
- r9Return=requestAnimationFrame(center);
+function wheelPointerUp() {
+  if(!wheelDragging) return;
+  wheelDragging=false;
+  function center(){
+    if(wheelDragging) return;
+    r9Angle*=0.80;
+    if(Math.abs(r9Angle)<1) r9Angle=0;
+    steer=Math.max(-100,Math.min(100,r9Angle/1.8));
+    updateSteerUI(); publishDriveState();
+    if(r9Angle) r9Return=requestAnimationFrame(center);
+  }
+  r9Return=requestAnimationFrame(center);
 }
 wheelWrap.addEventListener("pointerdown", wheelPointerDown);
 window.addEventListener("pointermove", wheelPointerMove);
@@ -1617,98 +1611,43 @@ function gauge(max,step,label,id){
  }
  return '<svg viewBox="0 0 120 120" role="img" aria-label="'+label+'"><defs><radialGradient id="'+id+'bg"><stop stop-color="#263b53"/><stop offset="1" stop-color="#080d15"/></radialGradient></defs><circle cx="60" cy="60" r="57" fill="url(#'+id+'bg)" stroke="#71849b" stroke-width="2"/>'+ticks+'<g id="'+id+'needle" transform="rotate(140 60 60)"><path d="M60 58 L103 60 L60 62Z" fill="#ff453a"/></g><circle cx="60" cy="60" r="4" fill="#aab8c8"/><text x="60" y="80" text-anchor="middle" fill="white" font-size="12" id="'+id+'value">0</text><text x="60" y="92" text-anchor="middle" fill="#9fc9ee" font-size="8">'+label+'</text></svg>';
 }
-gauges.innerHTML=gauge(240,20,'KM/H','r9speed')+gauge(8,1,'RPM x1000','r9rpm');
+gauges.innerHTML=gauge(240,20,'KM/H','r9speed');
 function needles(){
  const speed=Math.abs(virtualSpeed),r=Math.max(0,rpm/1000);
  $('r9speedneedle').setAttribute('transform','rotate('+(140+260*Math.min(1,speed/240))+' 60 60)');
- $('r9rpmneedle').setAttribute('transform','rotate('+(140+260*Math.min(1,r/8))+' 60 60)');
- $('r9speedvalue').textContent=Math.round(speed);$('r9rpmvalue').textContent=r.toFixed(1);
+ 
+ $('r9speedvalue').textContent=Math.round(speed);
  requestAnimationFrame(needles);
 }needles();
 })();
 </script>
-<style id="round11">
-html body{display:grid!important;grid-template-columns:minmax(0,22fr) minmax(0,58fr) minmax(0,20fr)!important;grid-template-rows:auto minmax(0,1fr)!important;gap:5px!important;align-items:stretch!important;overflow:hidden!important}
-html body>.top-bar{grid-area:1/1/2/4!important;display:flex!important;justify-content:space-between!important}
-html body>.r11-center{grid-area:2/2/3/3!important;display:grid!important;grid-template-rows:minmax(0,20fr) minmax(0,58fr) minmax(0,22fr)!important;gap:4px;min-width:0;min-height:0;overflow:hidden}
-.r11-center>.cam-view{display:contents!important}
-.r11-center .camera-grid{display:contents!important}
-.r11-center .camera-tile{min-width:0!important;min-height:0!important;position:relative!important;overflow:hidden!important;border:1px solid #39516a;border-radius:8px;background:#101827}
-.r11-center .camera-tile canvas{width:100%!important;height:100%!important;object-fit:cover!important}
-.r11-center .camera-tile span{position:absolute!important;top:3px!important;left:4px!important;bottom:auto!important;right:auto!important;white-space:nowrap!important;font-size:clamp(9px,1.7vmin,16px)!important;background:#0b1224dd;color:white;padding:2px 5px;border-radius:4px}
-.r11-center .camera-tile.front{grid-area:2/1/3/2!important}
-.r11-center .camera-tile.left,.r11-center .camera-tile.right,.r11-center .camera-tile.back{grid-row:1!important}
-.r11-center .camera-tile.left{grid-column:1!important}
-.r11-center .camera-tile.right{grid-column:2!important}
-.r11-center .camera-tile.back{grid-column:3!important;margin-left:5px}
-.r11-center .camera-grid{--r11:1}
-.r11-center{grid-template-columns:repeat(3,minmax(0,1fr))}
-.r11-center .camera-tile.front{grid-column:1/4!important}
-.r11-center .camera-grid[data-gear="R"] .camera-tile.front{grid-area:1/3/2/4!important;margin-left:5px}
-.r11-center .camera-grid[data-gear="R"] .camera-tile.back{grid-area:2/1/3/4!important;margin:0}
-.r11-center>.r11-bottom{grid-area:3/1/4/4;display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0;min-height:0;overflow:hidden}
-.r11-bottom .mid-strip,.r11-bottom .quick-controls{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center!important;gap:3px!important;min-width:0!important;padding:0!important}
-.r11-bottom .gear-group{display:flex!important;flex-direction:row!important;gap:2px!important;padding:0!important;background:none!important;border:0!important}
-.r11-bottom .gear-group .gear-btn{min-width:0!important;width:auto!important;flex:1!important;padding:2px 5px!important;min-height:24px!important}
-.r11-bottom .gear-group::before,.r11-bottom .gear-group::after{display:none!important}
-.r11-bottom #brakeLockBtn,.r11-bottom #capBtn,.r11-bottom #modeLabel{font-size:clamp(8px,1.4vmin,13px)!important;white-space:nowrap!important}
-.r11-bottom #r9gauges{display:flex!important;flex:1;min-width:0;height:100%;gap:2px}
-.r11-bottom #r9gauges svg{width:50%!important;height:100%!important;max-height:100%!important;min-width:0}
-html body>.r11-center~.r11-steer,html body>.r11-steer{grid-area:2/1/3/2!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;min-width:0!important;min-height:0!important;overflow:hidden!important}
-html body>.r11-pedals{grid-area:2/3/3/4!important;display:flex!important;flex-direction:row!important;align-items:stretch!important;min-width:0!important;min-height:0!important;gap:4px!important}
-.r11-pedals .pedal{width:50%!important;height:100%!important;min-height:0!important;flex:1!important}
-.r11-steer .wheel-wrap{width:100%!important;max-width:100%!important;height:auto!important;max-height:75%!important;aspect-ratio:1!important}
-.r11-steer .sound-controls{width:100%!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:2px!important}
-.r11-steer .sound-controls button{font-size:clamp(8px,1.5vmin,14px)!important;padding:2px!important;min-width:0!important}
-.r11-center .hud-top{display:none!important}
-.r11-center #signalHud{pointer-events:none}
+<style id="round13">
+/* Round 10 grid, with only the front tile and gear column exchanged. */
+html body>.round2-deck .camera-tile.r13-center{grid-area:1/2/2/3!important;min-width:0!important;min-height:0!important;position:relative!important;overflow:hidden!important}
+body>.cam-view .camera-grid>.mid-strip{grid-area:front!important;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:stretch!important;gap:4px!important;min-width:0!important;min-height:0!important;padding:4px!important;background:#101827!important;border:1px solid #475569;border-radius:6px}
+body>.cam-view .camera-grid>.mid-strip .gear-group{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:3px!important}
+body>.cam-view .camera-grid>.mid-strip .gear-btn{grid-column:auto!important;grid-row:auto!important;min-width:0!important;width:100%!important;min-height:25px!important;padding:2px!important}
+body>.cam-view .camera-grid>.mid-strip .quick-controls{display:flex!important;flex-direction:column!important;gap:3px!important}
+#rpmGauge{display:none!important}
+#r9gauges svg{width:min(100%,28vh)!important;max-height:100%!important}
+#footSpeedRpm{display:none!important}
 </style>
 <script>
 (()=>{
-const $=id=>document.getElementById(id);
-const deck=document.querySelector('.round2-deck'),cam=document.querySelector('body>.cam-view');
-const center=document.createElement('section');center.className='r11-center';deck.before(center);center.append(cam);
-const bottom=document.createElement('div');bottom.className='r11-bottom';center.append(bottom);
-const mid=deck.querySelector('.mid-strip'),quick=deck.querySelector('.quick-controls'),gauges=$('r9gauges');
-if(quick){if(quick.contains($('modeLabel')))mid.append($('modeLabel'));bottom.append(mid,quick)}else bottom.append(mid);
-if(gauges)bottom.append(gauges);
-const steer=deck.querySelector('.steer-zone'),pedals=deck.querySelector('.pedal-zone');
-steer.classList.add('r11-steer');pedals.classList.add('r11-pedals');center.after(steer,pedals);deck.remove();
-const grid=$('cameraGrid');
-const tag=document.createElement('span');tag.id='r11Reverse';tag.textContent='REVERSE MODE';tag.style.cssText='display:none';bottom.append(tag);
-new MutationObserver(()=>{tag.style.display=grid.dataset.gear==='R'?'block':'none'}).observe(grid,{attributes:true,attributeFilter:['data-gear']});
-})();
-</script>
-<style id="round12">
-html body>.r11-center{grid-template-rows:minmax(0,22fr) minmax(0,78fr)!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
-.r11-center .camera-tile.front{grid-area:2/1/3/4!important}
-.r11-center .camera-grid[data-gear="R"] .camera-tile.back{grid-area:2/1/3/4!important;margin:0!important}
-.r11-center .camera-grid[data-gear="R"] .camera-tile.front{grid-area:1/3/2/4!important;margin-left:5px!important}
-.r11-center>.r11-bottom{grid-area:2/1/3/4!important;align-self:start;z-index:3;display:flex!important;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;padding:3px;background:#0a1324dd;border-radius:7px;overflow:visible}
-.r11-bottom .mid-strip,.r11-bottom .quick-controls{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:3px!important;flex-wrap:wrap!important}
-.r11-bottom .gear-group{display:flex!important;flex-direction:row!important;gap:3px!important}
-.r11-bottom .gear-btn,.r11-bottom #brakeLockBtn,.r11-bottom #capBtn,.r11-bottom #modeLabel{font-size:clamp(9px,1.7vmin,15px)!important;min-height:22px!important;padding:3px 6px!important;white-space:nowrap!important}
-.r11-bottom #r9gauges{display:none!important}
-.r11-steer #rpmGauge,#r9rpmvalue,#r9rpmneedle{display:none!important}
-.r11-steer #r12speed{width:min(100%,22vh);max-width:100%;min-height:0;flex:0 1 auto}
-.r11-steer #r12speed svg{width:100%;height:auto;display:block}
-.r11-steer .wheel-wrap{flex:0 1 auto;max-height:55%!important;width:min(100%,27vh)!important}
-.r11-steer .sound-controls{flex:0 0 auto}
-#footSpeedRpm{font-size:0!important}
-#footSpeedRpm::after{content:"CAP 25%";font-size:11px}
-.r11-center .camera-tile canvas{object-fit:fill!important}
-</style>
-<script>
-(()=>{
-const $=id=>document.getElementById(id);
-const steer=document.querySelector('.r11-steer'),g=$('r9gauges');
-if(!steer||!g)return;
-const speed=$('r9speedneedle').closest('svg');
-const holder=document.createElement('div');holder.id='r12speed';
-holder.append(speed);steer.prepend(holder);
-const old=$('rpmGauge');if(old)old.remove();
-const rpm=$('r9rpmneedle');if(rpm)rpm.closest('svg').style.display='none';
-const foot=$('footSpeedRpm');if(foot)foot.style.display='none';
+const grid=document.querySelector('body>.cam-view .camera-grid');
+const deck=document.querySelector('body>.round2-deck');
+const mid=deck.querySelector('.mid-strip');
+const front=grid.querySelector('.camera-tile.front'),back=grid.querySelector('.camera-tile.back');
+const quick=mid.querySelector('.quick-controls');
+grid.append(mid);
+let center=null;
+function arrange(){
+ const next=grid.dataset.gear==='R'?back:front;
+ if(center===next)return;
+ if(center){center.classList.remove('r13-center');grid.append(center);}
+ center=next;center.classList.add('r13-center');deck.append(center);
+}
+arrange();new MutationObserver(arrange).observe(grid,{attributes:true,attributeFilter:['data-gear']});
 })();
 </script>
 </body>
