@@ -1631,6 +1631,8 @@ body>.cam-view .camera-grid>.mid-strip .quick-controls{display:flex!important;fl
 #rpmGauge{display:none!important}
 #r9gauges svg{width:min(100%,28vh)!important;max-height:100%!important}
 #footSpeedRpm{display:none!important}
+body>.cam-view .camera-grid[data-gear]{grid-template-areas:"front back left right"!important}
+body>.cam-view .camera-grid[data-gear="R"]>.camera-tile.front{grid-area:back!important}
 </style>
 <script>
 (()=>{
