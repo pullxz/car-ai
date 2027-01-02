@@ -513,30 +513,37 @@ function getClientX(e) {
   return document.documentElement.classList.contains("r8-side") ? e.clientY : e.clientX;
 }
 
-let r9Angle=0, r9Target=0, r9Last=0, r9Return=0, r9Time=0;
+let r9Angle=0, r9Target=0, r9Last=null, r9Return=0, r9Time=0, r9Pointer=null;
 function steerFrame(t){
  const dt=r9Time?Math.min(50,t-r9Time):16; r9Time=t;
- if(!wheelDragging) r9Target*=Math.exp(-dt/220);
- r9Angle+=(r9Target-r9Angle)*(1-Math.exp(-dt/65));
+ if(!wheelDragging) r9Target*=Math.exp(-dt/300);
+ r9Angle+=(r9Target-r9Angle)*(1-Math.exp(-dt/28));
  if(!wheelDragging&&Math.abs(r9Target)<0.1&&Math.abs(r9Angle)<0.1){r9Angle=0;r9Target=0;}
  steer=Math.max(-100,Math.min(100,r9Angle/7.2));updateSteerUI();publishDriveState();
  if(wheelDragging||r9Angle||r9Target) r9Return=requestAnimationFrame(steerFrame); else {r9Return=0;r9Time=0;}
 }
 function startSteerFrame(){if(!r9Return)r9Return=requestAnimationFrame(steerFrame);}
-function wheelPointerDown(e) {
-  if(emergencyStop || !simLink || !cameraOn || e.target.closest("#hornCenter")) return;
-  disengageAuto(); e.preventDefault();
-  wheelDragging=true; r9Last=getClientX(e); startSteerFrame();
+function wheelTouchAngle(e){
+ const r=wheelWrap.getBoundingClientRect(), dx=e.clientX-r.left-r.width/2, dy=e.clientY-r.top-r.height/2;
+ if(Math.hypot(dx,dy)<Math.min(r.width,r.height)*0.12)return null;
+ return Math.atan2(dy,dx)*180/Math.PI;
 }
-function wheelPointerMove(e) {
-  if(!wheelDragging || autoDrive || !simLink) return;
-  e.preventDefault(); const x=getClientX(e);
-  r9Target=Math.max(-720,Math.min(720,r9Target+(x-r9Last)*1.5)); r9Last=x; startSteerFrame();
+function wheelPointerDown(e){
+ if(emergencyStop||!simLink||!cameraOn||r9Pointer!==null||e.target.closest("#hornCenter"))return;
+ const a=wheelTouchAngle(e);if(a===null)return;
+ disengageAuto();e.preventDefault();r9Pointer=e.pointerId;r9Last=a;wheelDragging=true;
+ try{wheelWrap.setPointerCapture(e.pointerId);}catch(_){}
+ startSteerFrame();
 }
-function wheelPointerUp() {
-  if(!wheelDragging) return;
-  wheelDragging=false;
-  startSteerFrame();
+function wheelPointerMove(e){
+ if(!wheelDragging||e.pointerId!==r9Pointer||autoDrive||!simLink)return;
+ e.preventDefault();const a=wheelTouchAngle(e);if(a===null){r9Last=null;return;}
+ if(r9Last!==null){let d=a-r9Last;d=((d+540)%360)-180;r9Target=Math.max(-720,Math.min(720,r9Target+d));}
+ r9Last=a;startSteerFrame();
+}
+function wheelPointerUp(e){
+ if(!wheelDragging||e.pointerId!==r9Pointer)return;
+ wheelDragging=false;r9Pointer=null;r9Last=null;startSteerFrame();
 }
 wheelWrap.addEventListener("pointerdown", wheelPointerDown);
 window.addEventListener("pointermove", wheelPointerMove);
@@ -1043,6 +1050,7 @@ function toggleSignal(side) {
 function updateAudio() {
   const phase=Math.floor(performance.now()/500);
   const hud=document.getElementById("signalHud");
+  if(signal){const tile=document.querySelector(".camera-tile."+signal);if(tile && hud.parentElement!==tile)tile.appendChild(hud);}
   hud.textContent=signal && phase%2===0 ? (signal==="left"?"◀":"▶") : "";
   if(signal && phase!==lastTick) {lastTick=phase; if(phase%2===0) tone(850,0.07,0.18);}
   if(!audioCtx || !motor) return;
@@ -1675,16 +1683,23 @@ body>.cam-view .camera-grid>.mid-strip #brakeLockBtn.selected,body>.cam-view .ca
 <script>
 (()=>{const deck=document.querySelector('body>.round2-deck'),steer=deck.querySelector('.steer-zone'),g=document.getElementById('r9gauges');if(g)steer.prepend(g);})();
 </script>
-<style id="round17">
-/* Round 14 deck retained. Exchange only the camera bank slots. */
-html body>.cam-view .camera-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.55fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"front left right back"!important}
-html body>.cam-view .camera-grid>.camera-tile.left{grid-area:front!important}
-html body>.cam-view .camera-grid>.camera-tile.right{grid-area:right!important}
-html body>.cam-view .camera-grid>.mid-strip{grid-area:back!important;gap:2px!important;padding:3px!important}
-html body>.cam-view .camera-grid[data-gear="R"]>.camera-tile.front{grid-area:left!important}
+<style id="round18">
+/* Round 14 deck unchanged; four distinct slots in the auxiliary bank. */
+html body>.cam-view .camera-grid{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr) minmax(0,1fr) minmax(0,.7fr)!important;
+ grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"sideleft rear sideright controls"!important;
+ gap:4px!important;width:100%!important;height:100%!important;aspect-ratio:auto!important;min-height:0!important
+}
+html body>.cam-view .camera-grid>.camera-tile.left{grid-area:sideleft!important}
+html body>.cam-view .camera-grid>.camera-tile.right{grid-area:sideright!important}
+html body>.cam-view .camera-grid>.camera-tile.back{grid-area:rear!important}
+html body>.cam-view .camera-grid>.mid-strip{grid-area:controls!important;gap:2px!important;padding:3px!important}
+html body>.cam-view .camera-grid[data-gear="R"]>.camera-tile.front{grid-area:rear!important}
 html body>.cam-view .camera-grid>.mid-strip .gear-btn{min-height:20px!important;padding:2px!important;font-size:clamp(10px,1.7vmin,16px)!important}
 html body>.cam-view .camera-grid>.mid-strip #capBtn,html body>.cam-view .camera-grid>.mid-strip #brakeLockBtn,html body>.cam-view .camera-grid>.mid-strip #modeLabel{padding:2px!important;font-size:clamp(9px,1.5vmin,14px)!important}
-html body>.round2-deck .steer-zone #r9gauges, #rpmGauge,#footSpeedRpm{display:none!important}
+html body>.round2-deck .steer-zone #r9gauges,#rpmGauge,#footSpeedRpm{display:none!important}
+#signalHud{position:absolute!important;top:5px!important;right:5px!important;left:auto!important;bottom:auto!important;width:auto!important;z-index:5!important;pointer-events:none!important;color:#4ade80!important;font-size:clamp(15px,3vmin,26px)!important;line-height:1!important}
+#signalHud:empty{display:none!important}
 </style>
 </body>
 </html>
