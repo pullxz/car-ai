@@ -1701,5 +1701,26 @@ html body>.round2-deck .steer-zone #r9gauges,#rpmGauge,#footSpeedRpm{display:non
 #signalHud{position:absolute!important;top:5px!important;right:5px!important;left:auto!important;bottom:auto!important;width:auto!important;z-index:5!important;pointer-events:none!important;color:#4ade80!important;font-size:clamp(15px,3vmin,26px)!important;line-height:1!important}
 #signalHud:empty{display:none!important}
 </style>
+<style id="round19">
+/* Explicit tracks avoid inherited gear/expanded grid templates. Keep the main deck unchanged. */
+html body>.cam-view .camera-grid[data-gear][data-gear]{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,.62fr)!important;
+ grid-template-rows:minmax(0,1fr)!important;grid-template-areas:none!important;gap:4px!important;
+ width:100%!important;height:100%!important;min-height:0!important;aspect-ratio:auto!important;
+}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.camera-tile,
+html body>.cam-view .camera-grid[data-gear][data-gear]>.mid-strip{
+ grid-row:1!important;min-width:0!important;min-height:0!important;width:100%!important;height:100%!important;
+ margin:0!important;box-sizing:border-box!important;visibility:visible!important;opacity:1!important;
+}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.camera-tile.left{grid-column:1!important}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.camera-tile.back{grid-column:2!important}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.camera-tile.right{grid-column:3!important}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.mid-strip{grid-column:4!important;overflow:hidden!important;padding:2px!important;gap:2px!important}
+html body>.cam-view .camera-grid[data-gear][data-gear="R"]>.camera-tile.front{grid-column:2!important}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.camera-tile canvas{display:block!important;width:100%!important;height:100%!important;visibility:visible!important;opacity:1!important;object-fit:fill!important}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.mid-strip .gear-group{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:2px!important}
+html body>.cam-view .camera-grid[data-gear][data-gear]>.mid-strip .gear-btn{min-width:0!important;min-height:18px!important;height:auto!important;padding:1px!important;font-size:clamp(9px,1.4vmin,14px)!important}
+</style>
 </body>
 </html>
