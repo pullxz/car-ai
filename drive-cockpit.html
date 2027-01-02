@@ -522,7 +522,7 @@ function wheelPointerDown(e) {
 function wheelPointerMove(e) {
   if(!wheelDragging || autoDrive || !simLink) return;
   e.preventDefault(); const x=getClientX(e);
-  r9Angle+=(x-r9Last)*3; r9Last=x;
+  r9Angle+=(x-r9Last)*1.5; r9Last=x;
   steer=Math.max(-100,Math.min(100,r9Angle/1.8));
   updateSteerUI(); publishDriveState();
 }
@@ -531,7 +531,7 @@ function wheelPointerUp() {
   wheelDragging=false;
   function center(){
     if(wheelDragging) return;
-    r9Angle*=0.80;
+    r9Angle*=0.90;
     if(Math.abs(r9Angle)<1) r9Angle=0;
     steer=Math.max(-100,Math.min(100,r9Angle/1.8));
     updateSteerUI(); publishDriveState();
