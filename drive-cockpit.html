@@ -522,7 +522,7 @@ function wheelPointerDown(e) {
 function wheelPointerMove(e) {
   if(!wheelDragging || autoDrive || !simLink) return;
   e.preventDefault(); const x=getClientX(e);
-  r9Angle+=(x-r9Last)*1.5; r9Last=x;
+  r9Angle+=(x-r9Last)*3; r9Last=x;
   steer=Math.max(-100,Math.min(100,r9Angle/1.8));
   updateSteerUI(); publishDriveState();
 }
@@ -531,7 +531,7 @@ function wheelPointerUp() {
   wheelDragging=false;
   function center(){
     if(wheelDragging) return;
-    r9Angle*=0.90;
+    r9Angle*=0.94;
     if(Math.abs(r9Angle)<1) r9Angle=0;
     steer=Math.max(-100,Math.min(100,r9Angle/1.8));
     updateSteerUI(); publishDriveState();
@@ -1601,24 +1601,7 @@ if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.ad
 const deck=document.querySelector('.round2-deck'),bar=$('topBar');
 bar.append($('stopBtn'));$('stopBtn').classList.add('r9-header-stop');bar.insertBefore($('stopBtn'),bar.lastElementChild);
 const mode=$('modeLabel'); const quick=$('brakeLockBtn').parentElement; $('gP').closest('.mid-strip').append(quick); quick.append(mode);
-const gauges=document.createElement('div');gauges.id='r9gauges';deck.append(gauges);
-function gauge(max,step,label,id){
- let ticks='';
- const point=(a,r)=>[60+r*Math.cos(a*Math.PI/180),60+r*Math.sin(a*Math.PI/180)];
- for(let v=0;v<=max;v+=step){
-  const a=140+260*v/max,p=point(a,48),q=point(a,41),t=point(a,33);
-  ticks+='<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="#cbd5e1" stroke-width="1.4"/><text x="'+t[0]+'" y="'+(t[1]+2)+'" text-anchor="middle" font-size="6" fill="#e2e8f0">'+v+'</text>';
- }
- return '<svg viewBox="0 0 120 120" role="img" aria-label="'+label+'"><defs><radialGradient id="'+id+'bg"><stop stop-color="#263b53"/><stop offset="1" stop-color="#080d15"/></radialGradient></defs><circle cx="60" cy="60" r="57" fill="url(#'+id+'bg)" stroke="#71849b" stroke-width="2"/>'+ticks+'<g id="'+id+'needle" transform="rotate(140 60 60)"><path d="M60 58 L103 60 L60 62Z" fill="#ff453a"/></g><circle cx="60" cy="60" r="4" fill="#aab8c8"/><text x="60" y="80" text-anchor="middle" fill="white" font-size="12" id="'+id+'value">0</text><text x="60" y="92" text-anchor="middle" fill="#9fc9ee" font-size="8">'+label+'</text></svg>';
-}
-gauges.innerHTML=gauge(240,20,'KM/H','r9speed');
-function needles(){
- const speed=Math.abs(virtualSpeed),r=Math.max(0,rpm/1000);
- $('r9speedneedle').setAttribute('transform','rotate('+(140+260*Math.min(1,speed/240))+' 60 60)');
- 
- $('r9speedvalue').textContent=Math.round(speed);
- requestAnimationFrame(needles);
-}needles();
+
 })();
 </script>
 <style id="round13">
@@ -1674,7 +1657,26 @@ body>.cam-view .camera-grid>.mid-strip #capBtn,body>.cam-view .camera-grid>.mid-
 body>.cam-view .camera-grid>.mid-strip #brakeLockBtn.selected,body>.cam-view .camera-grid>.mid-strip #capBtn.selected{background:linear-gradient(#14532d,#123526)!important}
 </style>
 <script>
-(()=>{const deck=document.querySelector('body>.round2-deck'),steer=deck.querySelector('.steer-zone'),g=document.getElementById('r9gauges');if(g)steer.prepend(g);})();
+(()=>{document.getElementById("rpmGauge")?.remove();})();
 </script>
+<style id="round15">
+/* Keep the Round 14 front/steering/pedal deck unchanged. */
+body>.cam-view .camera-grid{
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)!important;
+ grid-template-rows:minmax(0,1fr)!important;
+ grid-template-areas:"left back right front"!important;
+}
+body>.cam-view .camera-grid>.mid-strip{
+ grid-area:front!important;display:flex!important;flex-direction:column!important;
+ justify-content:center!important;align-items:stretch!important;
+ gap:2px!important;padding:3px!important;overflow:hidden!important;
+}
+body>.cam-view .camera-grid>.mid-strip .gear-group{gap:2px!important}
+body>.cam-view .camera-grid>.mid-strip .gear-btn{min-height:22px!important;font-size:clamp(10px,1.8vmin,16px)!important}
+body>.cam-view .camera-grid>.mid-strip #capBtn,
+body>.cam-view .camera-grid>.mid-strip #brakeLockBtn,
+body>.cam-view .camera-grid>.mid-strip #modeLabel{padding:2px 4px!important;font-size:clamp(9px,1.5vmin,14px)!important}
+#r9gauges,#rpmGauge,#footSpeedRpm{display:none!important}
+</style>
 </body>
 </html>
